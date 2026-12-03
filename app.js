@@ -8,6 +8,7 @@
   const playLabel = document.getElementById("play-label");
   const playIcon = document.getElementById("play-icon");
   const whipBoostBtn = document.getElementById("whip-boost");
+  const shareDropBtn = document.getElementById("share-drop");
   const muteToggle = document.getElementById("mute-toggle");
   const motionToggle = document.getElementById("motion-toggle");
   const timeDisplay = document.getElementById("time-display");
@@ -80,20 +81,21 @@
     acid: cssVar("--color-accent-2") || "#d9f035",
   };
 
-  // Bit-for-bit lossless original 320 kbps MP3 segments (zero re-encoding)
+  // Single unbroken 55:04, 320 kbps original MP3 master (zero segment boundaries for locked-phone playback)
+  const SINGLE_MASTER_URL = "https://github.com/sumovskyi/aggressive-booty-mix/releases/download/v1.0-master/Mix_Agressive_Booty3.mp3";
+  // Local lossless 3-part fallback (used on file:// or if the single-file stream ever errors)
   const AUDIO_PARTS = [
     { src: "./audio/part0.mp3", start: 0, duration: 1102.008 },
     { src: "./audio/part1.mp3", start: 1102.008, duration: 1102.008 },
     { src: "./audio/part2.mp3", start: 2204.016, duration: 1100.160 },
   ];
 
-  // Keep <audio> 100% NATIVE (never hijack with MediaElementAudioSourceNode)
-  // so iOS Chrome / Safari and Android keep playing cleanly in the background
-  // when switching to Strava or locking the screen!
+  let useSingleMaster = window.location.protocol === "https:" || window.location.protocol === "http:";
   let currentPartIdx = 0;
   let pendingSeekToken = 0;
+  let lastKnownGlobalSec = 0;
   let isPlaying = false;
-  let sfxCtx = null; // used ONLY for optional short whip sound when paused
+  let sfxCtx = null;
   let currentBpm = DATA.start_bpm || 121;
   let currentHr = 94;
   let whipHeat = 0;
@@ -105,6 +107,7 @@
   let heartPump = 0;
   let activeWhipTimeout = null;
   let heartBeatTimeout = null;
+  let shareResetTimeout = null;
   let hoverIdx = -1;
   let waveHoverFrac = -1;
   let waveDragging = false;
@@ -114,11 +117,40 @@
   const dropFracs = (DATA.chapters || []).map((c) => c.time_sec / DATA.duration_sec);
   const dropTimes = (DATA.chapters || []).map((c) => c.time_sec);
 
+  // Switch <audio> to the single unbroken 320 kbps master when hosted over HTTP(S)
+  if (useSingleMaster) {
+    audio.src = SINGLE_MASTER_URL;
+  }
+
+  // Automatic fallback to local lossless 3-part MP3s if the single master stream ever fails
+  audio.addEventListener("error", () => {
+    if (useSingleMaster) {
+      useSingleMaster = false;
+      const resumeAt = lastKnownGlobalSec;
+      const partIdx = findPartIndex(resumeAt);
+      currentPartIdx = partIdx;
+      audio.src = AUDIO_PARTS[partIdx].src;
+      audio.load();
+      seekGlobal(resumeAt, isPlaying);
+    }
+  });
+
   function fmtTime(sec) {
     const s = Math.max(0, Math.floor(sec));
     const m = Math.floor(s / 60);
     const r = s % 60;
     return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function parseTimeParam(raw) {
+    if (!raw) return null;
+    const str = String(raw).trim();
+    if (/^\d+$/.test(str)) return Number(str);
+    const mmss = /^(\d{1,2}):(\d{2})$/.exec(str);
+    if (mmss) return Number(mmss[1]) * 60 + Number(mmss[2]);
+    const ms = /^(?:(\d+)m)?(?:(\d+)s)?$/i.exec(str);
+    if (ms && (ms[1] || ms[2])) return (Number(ms[1] || 0) * 60) + Number(ms[2] || 0);
+    return null;
   }
 
   function sampleAtTime(sec) {
@@ -135,8 +167,15 @@
   }
 
   function getGlobalTime() {
+    if (useSingleMaster) {
+      const t = audio.currentTime || 0;
+      if (t > 0 || isPlaying) return Math.min(DATA.duration_sec, t);
+      return lastKnownGlobalSec;
+    }
     const part = AUDIO_PARTS[currentPartIdx] || AUDIO_PARTS[0];
-    return Math.min(DATA.duration_sec, part.start + (audio.currentTime || 0));
+    const t = audio.currentTime || 0;
+    if (t > 0 || isPlaying) return Math.min(DATA.duration_sec, part.start + t);
+    return lastKnownGlobalSec;
   }
 
   function findPartIndex(globalSec) {
@@ -146,15 +185,12 @@
     return 0;
   }
 
-  // Warm the browser HTTP cache for the next segment ~30s before handoff
   function prefetchPart(idx) {
-    if (idx < 0 || idx >= AUDIO_PARTS.length || prefetchedParts.has(idx)) return;
+    if (useSingleMaster || idx < 0 || idx >= AUDIO_PARTS.length || prefetchedParts.has(idx)) return;
     prefetchedParts.add(idx);
     try {
       fetch(AUDIO_PARTS[idx].src, { method: "GET", headers: { Range: "bytes=0-524287" } }).catch(() => {});
-    } catch {
-      // ignore on file://
-    }
+    } catch {}
   }
 
   // Media Session API for iOS/Android Lock Screen, Control Center, AirPods & background controls
@@ -164,8 +200,8 @@
       const artUrl = new URL("./assets/dj-frame-0.png", window.location.href).href;
       navigator.mediaSession.metadata = new MediaMetadata({
         title: "Aggressive Booty 3 (Heart Wrangler)",
-        artist: "Alex Herasimovich",
-        album: "320 kbps Master · 55:04",
+        artist: "Alex Herasimovich (@razmatello)",
+        album: "320 kbps Original Master · 55:04",
         artwork: [
           { src: artUrl, sizes: "640x640", type: "image/png" },
         ],
@@ -200,9 +236,7 @@
         const next = dropTimes.find((t) => t > cur + 5) ?? dropTimes[0] ?? 0;
         seekGlobal(next, true);
       });
-    } catch {
-      // Some browsers restrict a subset of handlers
-    }
+    } catch {}
   }
 
   function syncMediaSessionPosition(globalSec) {
@@ -219,9 +253,7 @@
           position: Math.max(0, Math.min(DATA.duration_sec, globalSec)),
         });
       }
-    } catch {
-      // ignore position state errors
-    }
+    } catch {}
   }
 
   function playLeashSnap() {
@@ -242,9 +274,7 @@
       gain.connect(sfxCtx.destination);
       osc.start(now);
       osc.stop(now + 0.12);
-    } catch {
-      // ignore if audio blocked
-    }
+    } catch {}
   }
 
   function pulseMeterHeart() {
@@ -275,6 +305,9 @@
     const maxHeadroom = Math.max(0, 176 - baseHr);
     if (manual) {
       whipHeat = Math.min(maxHeadroom, whipHeat + 8);
+      if (navigator.vibrate) {
+        try { navigator.vibrate(20); } catch {}
+      }
       if (!isPlaying) playLeashSnap();
     } else {
       whipHeat = Math.min(Math.min(14, maxHeadroom), whipHeat + 1.1);
@@ -312,9 +345,7 @@
       ? '<rect x="5" y="4" width="5" height="16"></rect><rect x="14" y="4" width="5" height="16"></rect>'
       : '<polygon points="6,4 20,12 6,20"></polygon>';
     if ("mediaSession" in navigator) {
-      try {
-        navigator.mediaSession.playbackState = playing ? "playing" : "paused";
-      } catch {}
+      try { navigator.mediaSession.playbackState = playing ? "playing" : "paused"; } catch {}
     }
     if (!playing) {
       whipStatusEl.textContent = leashStatusText();
@@ -325,6 +356,11 @@
 
   async function togglePlay() {
     if (audio.paused) {
+      // If deep-linked via ?t=... before metadata loaded, ensure we seek to lastKnownGlobalSec
+      if (lastKnownGlobalSec > 1 && Math.abs(getGlobalTime() - lastKnownGlobalSec) > 2) {
+        seekGlobal(lastKnownGlobalSec, true);
+        return;
+      }
       try {
         await audio.play();
         setPlayUI(true);
@@ -341,28 +377,44 @@
 
   function seekGlobal(globalSec, shouldPlay) {
     const clamped = Math.max(0, Math.min(DATA.duration_sec - 0.5, globalSec));
-    const targetIdx = findPartIndex(clamped);
-    const localSec = Math.max(0, clamped - AUDIO_PARTS[targetIdx].start);
+    lastKnownGlobalSec = clamped;
     const token = ++pendingSeekToken;
 
     updateTelemetry(clamped);
 
-    const finishSeek = async () => {
-      if (token !== pendingSeekToken) return;
-      try {
-        audio.currentTime = localSec;
-      } catch {
-        // ignore if not seekable yet
+    if (useSingleMaster) {
+      const finishSingle = async () => {
+        if (token !== pendingSeekToken) return;
+        try { audio.currentTime = clamped; } catch {}
+        if (shouldPlay) {
+          try {
+            await audio.play();
+            setPlayUI(true);
+            setupMediaSession();
+            triggerBeltWhip(false);
+          } catch {}
+        }
+      };
+      if (audio.readyState >= 1) {
+        finishSingle();
+      } else {
+        audio.addEventListener("loadedmetadata", finishSingle, { once: true });
       }
+      return;
+    }
+
+    const targetIdx = findPartIndex(clamped);
+    const localSec = Math.max(0, clamped - AUDIO_PARTS[targetIdx].start);
+    const finishPart = async () => {
+      if (token !== pendingSeekToken) return;
+      try { audio.currentTime = localSec; } catch {}
       if (shouldPlay) {
         try {
           await audio.play();
           setPlayUI(true);
           setupMediaSession();
           triggerBeltWhip(false);
-        } catch {
-          // ignore autoplay restriction
-        }
+        } catch {}
       }
     };
 
@@ -371,14 +423,14 @@
       audio.src = AUDIO_PARTS[targetIdx].src;
       audio.load();
       if (audio.readyState >= 1) {
-        finishSeek();
+        finishPart();
       } else {
-        audio.addEventListener("loadedmetadata", finishSeek, { once: true });
+        audio.addEventListener("loadedmetadata", finishPart, { once: true });
       }
     } else if (audio.readyState >= 1) {
-      finishSeek();
+      finishPart();
     } else {
-      audio.addEventListener("loadedmetadata", finishSeek, { once: true });
+      audio.addEventListener("loadedmetadata", finishPart, { once: true });
     }
   }
 
@@ -387,6 +439,7 @@
   }
 
   function updateTelemetry(sec) {
+    lastKnownGlobalSec = sec;
     const s = sampleAtTime(sec);
     currentBpm = s.bpm;
     const targetHr = Math.min(176, Math.round(s.hr + whipHeat));
@@ -424,15 +477,62 @@
       chartReadout.textContent = `Minute ${fmtTime(sec)}, ${s.bpm.toFixed(1)} BPM, ${s.hr} bpm pulse`;
     }
 
-    // Pre-cache next lossless MP3 segment 35s before boundary for smooth background handoff
-    const curPart = AUDIO_PARTS[currentPartIdx];
-    if (curPart && currentPartIdx < AUDIO_PARTS.length - 1) {
-      if (sec >= curPart.start + curPart.duration - 35) {
-        prefetchPart(currentPartIdx + 1);
+    if (!useSingleMaster) {
+      const curPart = AUDIO_PARTS[currentPartIdx];
+      if (curPart && currentPartIdx < AUDIO_PARTS.length - 1) {
+        if (sec >= curPart.start + curPart.duration - 35) {
+          prefetchPart(currentPartIdx + 1);
+        }
       }
     }
 
     syncMediaSessionPosition(sec);
+  }
+
+  // Build and copy timestamped share link (?t=MM:SS)
+  async function copyShareLink() {
+    const sec = Math.floor(getGlobalTime());
+    const base = window.location.protocol.startsWith("http")
+      ? `${window.location.origin}${window.location.pathname}`
+      : "https://sumovskyi.github.io/aggressive-booty-mix/";
+    const timeTag = sec >= 5 ? fmtTime(sec) : "";
+    const shareUrl = timeTag ? `${base}?t=${timeTag}` : base;
+
+    try {
+      if (window.location.protocol.startsWith("http") && history.replaceState) {
+        history.replaceState(null, "", timeTag ? `?t=${timeTag}` : window.location.pathname);
+      }
+    } catch {}
+
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {}
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = shareUrl;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        copied = true;
+      } catch {}
+    }
+
+    if (shareDropBtn) {
+      shareDropBtn.textContent = timeTag ? `Copied ${timeTag}` : "Copied link";
+      clearTimeout(shareResetTimeout);
+      shareResetTimeout = setTimeout(() => {
+        shareDropBtn.textContent = "Share drop";
+      }, 2000);
+    }
   }
 
   function drawPixelHeart(ctx, cx, cy, px, fillCol, highlightCol) {
@@ -474,7 +574,6 @@
     return 0;
   }
 
-  // Unified Heart-on-a-Leash + Grid Oscilloscope driven from real measured track energy & tempo
   function drawHeartLeashMonitor(sample, dtSec) {
     const ctx = ecgCanvas.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -493,7 +592,6 @@
     ctx.fillStyle = colors.paper;
     ctx.fillRect(0, 0, w, h);
 
-    // Oscilloscope grid
     const grid = 18;
     ctx.strokeStyle = colors.paper3;
     ctx.lineWidth = 1;
@@ -512,7 +610,6 @@
     const leashZoneW = Math.min(132, Math.round(w * 0.34));
     const scopeStartX = leashZoneW + 10;
 
-    // Real-time beat-driven EQ bars behind oscilloscope (uses pre-analyzed bass/energy/brightness so native audio stays background-safe!)
     if (isPlaying && !motionPaused) {
       const bars = 16;
       const sw = w - scopeStartX - 8;
@@ -528,7 +625,6 @@
       }
     }
 
-    // LEFT CHAMBER: Buckle + stepped pixel leather leash + tethered pumping 16-bit heart
     const tension = Math.min(1, leashPull + (isPlaying ? 0.3 : 0));
     const buckleX = 12;
     const heartRestX = leashZoneW - 22;
@@ -574,7 +670,6 @@
     const heartFill = heartPump > 0.5 && isRedline ? colors.acid : colors.ember;
     drawPixelHeart(ctx, heartX, heartY, px, heartFill, colors.ink);
 
-    // RIGHT CHAMBER: Multi-beat scrolling ECG oscilloscope trace
     const beatsPerSec = currentHr / 60;
     if (!motionPaused) {
       scopeScroll += dtSec * beatsPerSec * (isPlaying ? 1.0 : 0.65);
@@ -598,7 +693,6 @@
     ctx.stroke();
   }
 
-  // Interactive 110-Bar Real Audio Waveform Scrubber
   function drawWaveform() {
     if (!waveCanvas) return;
     const ctx = waveCanvas.getContext("2d");
@@ -661,7 +755,6 @@
     }
   }
 
-  // Section 3 Interactive Tempo vs Pulse Chart
   function drawPulseChart() {
     const ctx = pulseCanvas.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -763,14 +856,12 @@
     }
   }
 
-  // Main animation loop (automatically pauses rendering when tab is backgrounded while native <audio> keeps playing!)
   let prevFrameMs = performance.now();
   function tick(now) {
     const dtSec = Math.min(0.05, Math.max(0.001, (now - prevFrameMs) / 1000));
     prevFrameMs = now;
 
     if (whipHeat > 0) {
-      // Cool down visibly right away (~4.5 bpm/sec when paused, ~3 bpm/sec while playing)
       const coolRate = isPlaying ? 3.0 : 4.5;
       whipHeat = Math.max(0, whipHeat - dtSec * coolRate);
     }
@@ -802,17 +893,14 @@
     requestAnimationFrame(tick);
   }
 
-  // Sync UI state when user controls playback from iOS/Android Lock Screen or AirPods!
   audio.addEventListener("play", () => {
     setPlayUI(true);
     setupMediaSession();
   });
   audio.addEventListener("pause", () => {
-    // Only mark paused if we aren't mid-segment transition
     if (!audio.ended) setPlayUI(false);
   });
   audio.addEventListener("timeupdate", () => {
-    // Runs even while backgrounded/switching back from Strava so telemetry & prefetch stay synced
     if (!audio.paused) {
       updateTelemetry(getGlobalTime());
     }
@@ -824,7 +912,6 @@
     }
   });
 
-  // Persistent bottom dock when hero scrolls out of view
   if (heroSection && miniDock && "IntersectionObserver" in window) {
     const io = new IntersectionObserver(
       (entries) => {
@@ -836,9 +923,9 @@
     io.observe(heroSection);
   }
 
-  // Controls
   playToggle.addEventListener("click", togglePlay);
   if (dockPlay) dockPlay.addEventListener("click", togglePlay);
+  if (shareDropBtn) shareDropBtn.addEventListener("click", copyShareLink);
 
   whipBoostBtn.addEventListener("click", () => {
     triggerBeltWhip(true);
@@ -863,7 +950,6 @@
     whipStatusEl.textContent = leashStatusText();
   });
 
-  // Waveform interactive click, drag, hover, and keyboard seek
   function waveFracFromPointer(e) {
     const rect = waveCanvas.getBoundingClientRect();
     const padX = 10;
@@ -876,8 +962,7 @@
     waveCanvas.setPointerCapture(e.pointerId);
     const frac = waveFracFromPointer(e);
     waveHoverFrac = frac;
-    const sec = frac * DATA.duration_sec;
-    updateTelemetry(sec);
+    updateTelemetry(frac * DATA.duration_sec);
   });
 
   waveCanvas.addEventListener("pointermove", (e) => {
@@ -923,7 +1008,7 @@
   });
 
   audio.addEventListener("ended", () => {
-    if (currentPartIdx < AUDIO_PARTS.length - 1) {
+    if (!useSingleMaster && currentPartIdx < AUDIO_PARTS.length - 1) {
       seekGlobal(AUDIO_PARTS[currentPartIdx + 1].start, true);
     } else {
       setPlayUI(false);
@@ -974,9 +1059,17 @@
     seekAndPlay(sec);
   });
 
-  // Initial render
+  // Initial render + deep-link ?t=... support (e.g. ?t=50:03 or ?t=3003)
   setupMediaSession();
-  updateTelemetry(0);
+  const initialT = parseTimeParam(new URLSearchParams(window.location.search).get("t"));
+  if (initialT !== null && initialT > 0 && initialT < DATA.duration_sec) {
+    seekGlobal(initialT, false);
+    if (waveHoverInfo) {
+      waveHoverInfo.textContent = `Queued at ${fmtTime(initialT)} — press Play mix`;
+    }
+  } else {
+    updateTelemetry(0);
+  }
   drawWaveform();
   drawPulseChart();
   requestAnimationFrame(tick);

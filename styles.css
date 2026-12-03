@@ -291,6 +291,11 @@
   align-items: center;
   gap: var(--space-sm);
 }
+.player-meta-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
 .transport-time {
   font-size: var(--text-md);
   font-weight: 700;
@@ -719,6 +724,18 @@
   font-size: var(--text-display-s);
 }
 .gear-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.artist-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  padding-top: var(--space-md);
+}
+.artist-link-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
