@@ -1,0 +1,778 @@
+/* Hallmark · shape: Workbench · genre: playful · theme: Arcade (deal 1/3, manual) · job: listen · draw: arcade-mix-01
+ * hero: Stage · nav: edge-aligned · footer: colophon block · imagery: user pixel portrait and Strava screenshot · signature: beat-synced pixel belt-whip CRT player driving live heart rate · arcade: ember/grille
+ * axes: dark/pixel/chromatic-ember · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, trimmed duplicate stats from the score bar so each real metric appears only where it does work */
+
+@import url("./tokens.css");
+@import url("./base.css");
+
+/* CRT grille and scanline texture (only on stage, wells, and framed media, never under prose) */
+.crt {
+  position: relative;
+  isolation: isolate;
+}
+.crt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-raised);
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-crt-r) 6%, transparent) 0 1px,
+      color-mix(in oklab, var(--color-crt-g) 6%, transparent) 1px 2px,
+      color-mix(in oklab, var(--color-crt-b) 6%, transparent) 2px 3px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      color-mix(in oklab, var(--color-shade) 18%, transparent) 2px 3px
+    );
+}
+
+/* Header & nav (edge-aligned, single line) */
+.site-header {
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky-nav);
+}
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  min-height: 64px;
+}
+.wordmark {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--color-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+}
+.nav-links a {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink-2);
+  text-decoration: none;
+  border-bottom: var(--rule-bar) solid transparent;
+  padding-block: var(--space-2xs);
+  white-space: nowrap;
+  transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.nav-links a:hover {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-accent-2);
+}
+
+/* Buttons (Arcade press physics, one filled primary recipe) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 48px;
+  padding-inline: var(--space-lg);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: var(--rule-bar) solid var(--color-ink);
+  border-radius: var(--radius-card);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: translate var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+.btn:hover {
+  translate: -2px -2px;
+}
+.btn:active {
+  translate: 3px 3px;
+  box-shadow: var(--shadow-card-press);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  translate: none;
+}
+.btn--secondary {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.btn--secondary:hover {
+  background: var(--color-paper-2);
+}
+.btn--dark {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border-color: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+.btn--dark:hover {
+  background: var(--color-paper-2);
+}
+.btn--compact {
+  min-height: 44px;
+  padding-inline: var(--space-md);
+  font-size: var(--text-sm);
+  box-shadow: none;
+  border-color: var(--color-rule);
+}
+.btn--compact:hover {
+  translate: none;
+  border-color: var(--color-ink);
+}
+.btn--compact:active {
+  translate: 0 1px;
+  box-shadow: none;
+}
+.btn svg {
+  flex-shrink: 0;
+}
+
+/* Display RGB split (one split line per screen) */
+.display-rgb {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.02;
+  text-transform: uppercase;
+  text-shadow: -2px 0 0 var(--color-crt-r), 2px 0 0 var(--color-crt-c);
+}
+
+/* Hero (Stage posture: 5fr left copy + live score, 7fr right interactive pixel whip deck) */
+.hero {
+  min-height: calc(100dvh - 66px);
+  display: grid;
+  align-items: center;
+  padding-block: var(--space-lg);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-2xl);
+  align-items: center;
+}
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+.hero-copy .lead {
+  color: var(--color-ink-2);
+}
+
+/* Hero live BPM vs Heart Rate readout */
+.live-meters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: var(--rule-hair) solid var(--color-rule);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  padding-block: var(--space-md);
+}
+.meter-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding-right: var(--space-md);
+  min-width: 0;
+}
+.meter-cell + .meter-cell {
+  border-left: var(--rule-hair) solid var(--color-rule);
+  padding-left: var(--space-lg);
+  padding-right: 0;
+}
+.meter-label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.meter-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  flex-wrap: nowrap;
+}
+.figure {
+  font-family: var(--font-outlier);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.figure--acid {
+  color: var(--color-accent-2);
+}
+.figure--ember {
+  color: var(--color-accent);
+}
+.meter-value .figure {
+  font-size: var(--text-figure-hero);
+}
+.meter-unit {
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding-top: var(--space-xs);
+}
+
+/* Interactive Pixel Whip Cabinet */
+.cabinet {
+  background: var(--color-paper-2);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.stage-frame {
+  position: relative;
+  border: var(--rule-bar) solid var(--color-ink);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-paper);
+  aspect-ratio: 6 / 5;
+  max-height: 450px;
+  width: 100%;
+}
+.stage-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transform-origin: 50% 55%;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.stage-frame.is-whip .stage-img {
+  transform: scale(1.035) translateY(3px);
+}
+.stage-hud {
+  position: absolute;
+  left: var(--space-sm);
+  bottom: var(--space-sm);
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  background: var(--color-paper);
+  border: var(--rule-bar) solid var(--color-ink);
+  padding: var(--space-2xs) var(--space-sm);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.stage-hud-state {
+  color: var(--color-accent-2);
+}
+
+/* Live ECG Heart Pulse Canvas */
+.ecg-bar {
+  width: 100%;
+  height: 64px;
+  background: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.ecg-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Compact Audio Transport inside Cabinet */
+.transport {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-top: var(--space-2xs);
+}
+.transport-time {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scrub {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+.transport-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* Section 2: Score Line Band (Figures composition) */
+.score-band {
+  background: var(--color-paper-2);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  padding-block: var(--section-gap-s);
+}
+.score-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap-columns);
+}
+.score-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  border-left: var(--rule-bar) solid var(--color-rule);
+  padding-left: var(--space-lg);
+  min-width: 0;
+}
+.score-item:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.score-num {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+.score-num .figure {
+  font-size: var(--text-figure);
+}
+.score-unit {
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+.score-label {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* Section 3: Showcase — Interactive Tempo vs Heart Rate Chart */
+.chart-section {
+  padding-top: var(--section-gap);
+  padding-bottom: var(--section-gap-s);
+}
+.section-head-split {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  gap: var(--gap-columns);
+  align-items: end;
+  margin-bottom: var(--space-2xl);
+}
+.section-head-split .lead {
+  color: var(--color-ink-2);
+}
+.chart-well {
+  background: var(--color-paper-2);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.chart-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 360px;
+}
+.pulse-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  padding-top: var(--space-md);
+}
+.legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+.swatch {
+  width: 24px;
+  height: 4px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.swatch--ember {
+  background: var(--color-accent);
+}
+.swatch--acid {
+  background: var(--color-accent-2);
+}
+.swatch--bass {
+  background: var(--color-rule);
+}
+.chart-readout {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Section 4: Mix Chapters (Arcade Menu Rows) */
+.chapters-section {
+  padding-top: var(--section-gap-l);
+  padding-bottom: var(--section-gap);
+}
+.section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-bottom: var(--space-2xl);
+}
+.section-head .lead {
+  color: var(--color-ink-2);
+}
+.chapter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--rule-bar) solid var(--color-rule);
+}
+.chapter-item {
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.chapter-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+  gap: var(--gap-columns);
+  align-items: center;
+  text-align: left;
+  background: transparent;
+  color: var(--color-ink);
+  border: 0;
+  padding: var(--space-lg) var(--space-md);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) steps(1), color var(--dur-micro) steps(1);
+}
+.chapter-row:hover,
+.chapter-row[aria-current="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.chapter-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.chapter-time {
+  font-size: var(--text-figure);
+  color: var(--color-accent-2);
+}
+.chapter-row:hover .chapter-time,
+.chapter-row[aria-current="true"] .chapter-time {
+  color: var(--color-accent-ink);
+}
+.chapter-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+.chapter-title {
+  font-family: var(--font-body);
+  font-size: var(--text-title);
+  font-weight: 900;
+  line-height: 1.1;
+}
+.chapter-desc {
+  font-size: var(--text-md);
+  color: var(--color-ink-2);
+}
+.chapter-row:hover .chapter-desc,
+.chapter-row[aria-current="true"] .chapter-desc {
+  color: var(--color-accent-ink);
+}
+.chapter-bpm {
+  justify-self: end;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Section 5: Two-Player Split (Mix vs Run + Real Strava Proof) */
+.duel-section {
+  padding-top: var(--section-gap-s);
+  padding-bottom: var(--section-gap-l);
+}
+.duel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-2xl);
+  align-items: start;
+}
+.duel-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+.duel-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.duel-table th,
+.duel-table td {
+  text-align: left;
+  padding: var(--space-md) var(--space-sm);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  vertical-align: top;
+}
+.duel-table th:first-child,
+.duel-table td:first-child {
+  padding-left: 0;
+}
+.duel-table thead th {
+  font-size: var(--text-title);
+  font-weight: 900;
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-md);
+  white-space: nowrap;
+}
+.col-mix {
+  border-top: 4px solid var(--color-accent);
+  color: var(--color-accent);
+}
+.col-run {
+  border-top: 4px solid var(--color-accent-2);
+  color: var(--color-accent-2);
+}
+.duel-row-head {
+  font-weight: 700;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.duel-val {
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Strava Run Screenshot Proof */
+.proof-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.proof-frame {
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-paper-2);
+  max-width: 420px;
+}
+.proof-frame img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.proof-caption {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  max-width: 44ch;
+}
+
+/* Section 6: Statement Band (Ember full-bleed band) */
+.ember-band {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  padding-block: var(--section-gap-s);
+}
+.ember-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--gap-columns);
+  align-items: center;
+}
+.ember-statement {
+  font-family: var(--font-display);
+  font-size: var(--text-display-s);
+  font-weight: 400;
+  line-height: 1.04;
+  text-transform: uppercase;
+  color: var(--color-accent-ink);
+  margin: 0;
+  max-width: 18ch;
+  text-wrap: balance;
+}
+.ember-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-lg);
+}
+.ember-side p {
+  font-size: var(--text-lead);
+  font-weight: 700;
+  color: var(--color-accent-ink);
+  max-width: 34ch;
+}
+
+/* Footer (Colophon block) */
+.site-footer {
+  border-top: var(--rule-bar) solid var(--color-rule);
+  padding-block: var(--space-2xl);
+  background: var(--color-paper);
+}
+.footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--gap-columns);
+  align-items: end;
+}
+.footer-colophon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.footer-note {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  max-width: 56ch;
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-lg);
+}
+.footer-links a {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.footer-links a:hover {
+  color: var(--color-ink);
+}
+
+/* Responsive (under 60rem & 40rem) */
+@media (max-width: 60rem) {
+  .hero {
+    min-height: auto;
+    padding-block: var(--space-xl);
+  }
+  .hero-grid,
+  .section-head-split,
+  .duel-grid,
+  .ember-inner,
+  .footer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .score-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .score-item:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .chapter-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+  }
+  .chapter-bpm {
+    justify-self: start;
+  }
+  .footer-links {
+    justify-content: flex-start;
+  }
+  .proof-frame {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 40rem) {
+  .wordmark {
+    font-size: var(--text-md);
+  }
+  .nav-links {
+    gap: var(--space-sm);
+  }
+  .score-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .score-item {
+    border-left: 0;
+    padding-left: 0;
+    border-top: var(--rule-hair) solid var(--color-rule);
+    padding-top: var(--space-md);
+  }
+  .score-item:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .transport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chart-canvas-wrap {
+    height: 280px;
+  }
+  .duel-table thead th {
+    font-size: var(--text-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-frame.is-whip .stage-img {
+    transform: none;
+  }
+  .btn:hover,
+  .btn:active {
+    translate: none;
+  }
+}

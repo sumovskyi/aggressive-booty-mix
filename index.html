@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aggressive Booty 3, 55-Minute Running Mix and Pulse Monitor</title>
+  <meta name="description" content="Listen to the 55-minute Logic Pro running mix that climbs from 121 to 136 BPM, synced with a pixel belt-whip trainer and real Strava heart rate data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Chivo:wght@400;700;900&family=Silkscreen:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="wordmark" href="#top" aria-label="Aggressive Booty 3 home">Aggressive Booty 3</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#pulse-chart">Pulse</a>
+        <a href="#chapters">Drops</a>
+        <a href="#run-log">Run</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-label="Mix player and pixel belt trainer">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 class="display-rgb">Whipped to 163&nbsp;BPM</h1>
+          <p class="lead">Fifty-five minutes climbing from 121 to 136&nbsp;BPM for hard road runs.</p>
+
+          <div class="live-meters" aria-live="polite">
+            <div class="meter-cell">
+              <span class="meter-label">Track tempo</span>
+              <div class="meter-value">
+                <span class="figure figure--acid" id="live-bpm">129</span>
+                <span class="meter-unit">BPM</span>
+              </div>
+            </div>
+            <div class="meter-cell">
+              <span class="meter-label">Runner pulse</span>
+              <div class="meter-value">
+                <span class="figure figure--ember" id="live-hr">152</span>
+                <span class="meter-unit">bpm</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button type="button" class="btn" id="play-toggle" aria-pressed="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="play-icon">
+                <polygon points="6,4 20,12 6,20"></polygon>
+              </svg>
+              <span id="play-label">Play the mix</span>
+            </button>
+            <button type="button" class="btn btn--secondary" id="whip-boost">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+                <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"></path>
+              </svg>
+              <span>Crack belt</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cabinet">
+          <div class="stage-frame crt" id="stage-frame">
+            <img
+              class="stage-img"
+              id="dj-sprite"
+              src="./assets/dj-frame-0.png"
+              width="576"
+              height="720"
+              alt="Pixel-art portrait of the DJ holding a leather belt ready to whip on the beat"
+              fetchpriority="high"
+            >
+            <div class="stage-hud" role="status" aria-live="polite">
+              <span>Whip pace</span>
+              <span class="stage-hud-state" id="whip-status">Standby</span>
+            </div>
+          </div>
+
+          <div class="ecg-bar crt">
+            <canvas class="ecg-canvas" id="ecg-canvas" width="760" height="64" role="img" aria-label="Live heart rate ECG trace pulsing in sync with the track beat"></canvas>
+          </div>
+
+          <div class="transport">
+            <span class="transport-time" id="time-display">00:00 / 55:04</span>
+            <label class="visually-hidden" for="audio-scrub">Seek mix timeline</label>
+            <input class="scrub" id="audio-scrub" type="range" min="0" max="3304" step="1" value="0">
+            <div class="transport-controls">
+              <button type="button" class="btn btn--secondary btn--compact" id="mute-toggle" aria-pressed="false">Mute</button>
+              <button type="button" class="btn btn--secondary btn--compact" id="motion-toggle" aria-pressed="false">Pause whip</button>
+            </div>
+          </div>
+
+          <audio id="mix-audio" preload="metadata" src="./audio/mix-stream.m4a"></audio>
+        </div>
+      </div>
+    </section>
+
+    <section class="score-band" aria-label="Measured mix and run totals">
+      <div class="container score-grid">
+        <div class="score-item">
+          <div class="score-num">
+            <span class="figure figure--ember">55:04</span>
+          </div>
+          <span class="score-label">Full Logic Pro set length</span>
+        </div>
+        <div class="score-item">
+          <div class="score-num">
+            <span class="figure figure--acid">7,104</span>
+          </div>
+          <span class="score-label">Measured kicks across the mix</span>
+        </div>
+        <div class="score-item">
+          <div class="score-num">
+            <span class="figure figure--ember">5:10</span>
+            <span class="score-unit">/km</span>
+          </div>
+          <span class="score-label">Average pace held on Strava</span>
+        </div>
+        <div class="score-item">
+          <div class="score-num">
+            <span class="figure figure--acid">4:52</span>
+            <span class="score-unit">/km</span>
+          </div>
+          <span class="score-label">Fastest split during the surge</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="chart-section" id="pulse-chart">
+      <div class="container">
+        <div class="section-head-split">
+          <h2>Tempo climbs, pulse follows</h2>
+          <p class="lead">Click anywhere across the 55-minute graph to jump the audio and sync the whip speed to that exact minute.</p>
+        </div>
+
+        <div class="chart-well">
+          <div class="chart-canvas-wrap">
+            <canvas class="pulse-canvas" id="pulse-canvas" width="1240" height="360" role="img" aria-label="Chart comparing measured track BPM from 121 to 136 against runner heart rate from 94 to 163 beats per minute across 55 minutes"></canvas>
+          </div>
+          <div class="chart-legend">
+            <div class="legend-items">
+              <span class="legend-item"><span class="swatch swatch--ember" aria-hidden="true"></span>Runner heart rate (94 to 163&nbsp;bpm)</span>
+              <span class="legend-item"><span class="swatch swatch--acid" aria-hidden="true"></span>Track tempo (120.9 to 136.0&nbsp;BPM)</span>
+              <span class="legend-item"><span class="swatch swatch--bass" aria-hidden="true"></span>Sub-bass energy</span>
+            </div>
+            <span class="chart-readout" id="chart-readout">Minute 00:00, 121 BPM, 94 bpm pulse</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapters-section" id="chapters">
+      <div class="container">
+        <div class="section-head">
+          <h2>Six drops across the set</h2>
+          <p class="lead">Select any measured peak to drop straight into that tempo pocket.</p>
+        </div>
+
+        <ol class="chapter-list" id="chapter-list">
+          <li class="chapter-item">
+            <button type="button" class="chapter-row" data-seek="360" aria-current="true">
+              <span class="figure chapter-time">06:00</span>
+              <span class="chapter-meta">
+                <span class="chapter-title">Warmup lock-in</span>
+                <span class="chapter-desc">Opening bass groove locks stride into Zone&nbsp;3.</span>
+              </span>
+              <span class="chapter-bpm">123.0&nbsp;BPM</span>
+            </button>
+          </li>
+          <li class="chapter-item">
+            <button type="button" class="chapter-row" data-seek="630">
+              <span class="figure chapter-time">10:30</span>
+              <span class="chapter-meta">
+                <span class="chapter-title">First surge</span>
+                <span class="chapter-desc">Sub-bass peaks right as heart rate crosses 155&nbsp;bpm.</span>
+              </span>
+              <span class="chapter-bpm">126.0&nbsp;BPM</span>
+            </button>
+          </li>
+          <li class="chapter-item">
+            <button type="button" class="chapter-row" data-seek="1141">
+              <span class="figure chapter-time">19:01</span>
+              <span class="chapter-meta">
+                <span class="chapter-title">Mid-tempo grind</span>
+                <span class="chapter-desc">Highest full-spectrum loudness of the entire master.</span>
+              </span>
+              <span class="chapter-bpm">128.0&nbsp;BPM</span>
+            </button>
+          </li>
+          <li class="chapter-item">
+            <button type="button" class="chapter-row" data-seek="2072">
+              <span class="figure chapter-time">34:32</span>
+              <span class="chapter-meta">
+                <span class="chapter-title">Mid-run whip</span>
+                <span class="chapter-desc">Steady 130&nbsp;BPM drive holds form through the hills.</span>
+              </span>
+              <span class="chapter-bpm">129.7&nbsp;BPM</span>
+            </button>
+          </li>
+          <li class="chapter-item">
+            <button type="button" class="chapter-row" data-seek="2433">
+              <span class="figure chapter-time">40:33</span>
+              <span class="chapter-meta">
+                <span class="chapter-title">Second wind</span>
+                <span class="chapter-desc">Heavy kick return pushing past the 8&nbsp;km marker.</span>
+              </span>
+              <span class="chapter-bpm">129.4&nbsp;BPM</span>
+            </button>
+          </li>
+          <li class="chapter-item">
+            <button type="button" class="chapter-row" data-seek="3003">
+              <span class="figure chapter-time">50:03</span>
+              <span class="chapter-meta">
+                <span class="chapter-title">Final kick</span>
+                <span class="chapter-desc">Top gear at 136&nbsp;BPM all the way to the finish line.</span>
+              </span>
+              <span class="chapter-bpm">136.0&nbsp;BPM</span>
+            </button>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="duel-section" id="run-log">
+      <div class="container duel-grid">
+        <div class="duel-table-wrap">
+          <h2>One mix, one road run</h2>
+          <table class="duel-table">
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th scope="col" class="col-mix">The mix</th>
+                <th scope="col" class="col-run">The run</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" class="duel-row-head">Duration</th>
+                <td class="duel-val">55:04 total</td>
+                <td class="duel-val">54:12 moving (54:24 elapsed)</td>
+              </tr>
+              <tr>
+                <th scope="row" class="duel-row-head">Rate</th>
+                <td class="duel-val">120.9 to 136.0&nbsp;BPM</td>
+                <td class="duel-val">152&nbsp;bpm avg, 163&nbsp;bpm max</td>
+              </tr>
+              <tr>
+                <th scope="row" class="duel-row-head">Intensity</th>
+                <td class="duel-val">-7.1&nbsp;dBFS average RMS</td>
+                <td class="duel-val">5:10&nbsp;/km avg, 4:52&nbsp;/km best</td>
+              </tr>
+              <tr>
+                <th scope="row" class="duel-row-head">Source</th>
+                <td class="duel-val">Logic Pro X 10.7.8, 48&nbsp;kHz</td>
+                <td class="duel-val">Strava heart rate log</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="proof-figure">
+          <div class="proof-frame crt">
+            <img
+              src="./assets/strava_run.png"
+              width="470"
+              height="1024"
+              alt="Strava run summary showing 5:10 per kilometer average pace, 54:12 moving time, 152 bpm average heart rate, and 163 bpm max heart rate"
+              loading="lazy"
+            >
+          </div>
+          <figcaption class="proof-caption">Actual Strava run logged against Mix_Agressive_Booty3.mp3 from start to finish.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="ember-band" aria-label="Jump to final kick">
+      <div class="container ember-inner">
+        <p class="ember-statement">Minute 50 hits 136&nbsp;BPM</p>
+        <div class="ember-side">
+          <p>Skip the warmup and drop straight into the fastest stretch of the set.</p>
+          <button type="button" class="btn btn--dark" id="jump-final">Jump to 50:03</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-colophon">
+        <a class="wordmark" href="#top" aria-label="Back to top">Aggressive Booty 3</a>
+        <p class="footer-note">Analyzed directly from Mix_Agressive_Booty3.mp3 (Logic Pro X, 48&nbsp;kHz) and paired with a 54-minute Strava run. Self-contained static page ready for Netlify Drop, GitHub Pages, or Cloudflare Pages.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#top">Player</a>
+        <a href="#pulse-chart">Pulse chart</a>
+        <a href="#chapters">Mix chapters</a>
+        <a href="#run-log">Run log</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
