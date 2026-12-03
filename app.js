@@ -71,7 +71,16 @@
     acid: cssVar("--color-accent-2") || "#d9f035",
   };
 
+  // Bit-for-bit lossless original 320 kbps MP3 segments (zero re-encoding)
+  const AUDIO_PARTS = [
+    { src: "./audio/part0.mp3", start: 0, duration: 1102.008 },
+    { src: "./audio/part1.mp3", start: 1102.008, duration: 1102.008 },
+    { src: "./audio/part2.mp3", start: 2204.016, duration: 1100.160 },
+  ];
+
   // Live state
+  let currentPartIdx = 0;
+  let pendingSeekToken = 0;
   let isPlaying = false;
   let audioCtx = null;
   let analyser = null;
@@ -242,20 +251,64 @@
     }
   }
 
+  function getGlobalTime() {
+    const part = AUDIO_PARTS[currentPartIdx] || AUDIO_PARTS[0];
+    return Math.min(DATA.duration_sec, part.start + (audio.currentTime || 0));
+  }
+
+  function findPartIndex(globalSec) {
+    for (let i = AUDIO_PARTS.length - 1; i >= 0; i--) {
+      if (globalSec >= AUDIO_PARTS[i].start) return i;
+    }
+    return 0;
+  }
+
+  function seekGlobal(globalSec, shouldPlay) {
+    const clamped = Math.max(0, Math.min(DATA.duration_sec - 0.5, globalSec));
+    const targetIdx = findPartIndex(clamped);
+    const localSec = Math.max(0, clamped - AUDIO_PARTS[targetIdx].start);
+    const token = ++pendingSeekToken;
+
+    updateTelemetry(clamped);
+
+    const finishSeek = async () => {
+      if (token !== pendingSeekToken) return;
+      try {
+        audio.currentTime = localSec;
+      } catch {
+        // ignore if media not yet seekable
+      }
+      if (shouldPlay) {
+        wireWebAudio();
+        if (audioCtx && audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+        try {
+          await audio.play();
+          setPlayUI(true);
+          triggerBeltWhip(false);
+        } catch {
+          // autoplay may be blocked before user gesture
+        }
+      }
+    };
+
+    if (targetIdx !== currentPartIdx) {
+      currentPartIdx = targetIdx;
+      audio.src = AUDIO_PARTS[targetIdx].src;
+      audio.load();
+      if (audio.readyState >= 1) {
+        finishSeek();
+      } else {
+        audio.addEventListener("loadedmetadata", finishSeek, { once: true });
+      }
+    } else {
+      finishSeek();
+    }
+  }
+
   async function seekAndPlay(sec) {
-    wireWebAudio();
-    if (audioCtx && audioCtx.state === "suspended") {
-      await audioCtx.resume();
-    }
-    audio.currentTime = Math.max(0, Math.min(DATA.duration_sec - 1, sec));
-    updateTelemetry(audio.currentTime);
-    try {
-      await audio.play();
-      setPlayUI(true);
-      triggerBeltWhip(false);
-    } catch {
-      // still update telemetry even if autoplay is blocked
-    }
+    seekGlobal(sec, true);
   }
 
   function updateTelemetry(sec) {
@@ -511,7 +564,7 @@
     ctx.stroke();
 
     // Playhead
-    const playFrac = Math.max(0, Math.min(1, (audio.currentTime || 0) / DATA.duration_sec));
+    const playFrac = Math.max(0, Math.min(1, getGlobalTime() / DATA.duration_sec));
     const px = pad.left + playFrac * pw;
     ctx.strokeStyle = colors.ink;
     ctx.lineWidth = 2;
@@ -571,9 +624,9 @@
         lastBassKickMs = now;
         triggerBeltWhip(false);
       }
-      updateTelemetry(audio.currentTime || 0);
+      updateTelemetry(getGlobalTime());
     } else if (whipHeat > 0) {
-      updateTelemetry(audio.currentTime || 0);
+      updateTelemetry(getGlobalTime());
     }
 
     drawHeartLeashMonitor(bassNorm);
@@ -586,7 +639,7 @@
 
   whipBoostBtn.addEventListener("click", () => {
     triggerBeltWhip(true);
-    updateTelemetry(audio.currentTime || 0);
+    updateTelemetry(getGlobalTime());
   });
 
   muteToggle.addEventListener("click", () => {
@@ -610,12 +663,17 @@
   scrub.addEventListener("input", () => {
     const t = Number(scrub.value);
     if (Number.isFinite(t)) {
-      audio.currentTime = t;
-      updateTelemetry(t);
+      seekGlobal(t, isPlaying);
     }
   });
 
-  audio.addEventListener("ended", () => setPlayUI(false));
+  audio.addEventListener("ended", () => {
+    if (currentPartIdx < AUDIO_PARTS.length - 1) {
+      seekGlobal(AUDIO_PARTS[currentPartIdx + 1].start, true);
+    } else {
+      setPlayUI(false);
+    }
+  });
 
   function jumpToSectionTop(sec) {
     seekAndPlay(sec);
@@ -652,7 +710,7 @@
 
   pulseCanvas.addEventListener("pointerleave", () => {
     hoverIdx = -1;
-    updateTelemetry(audio.currentTime || 0);
+    updateTelemetry(getGlobalTime());
   });
 
   pulseCanvas.addEventListener("click", (e) => {
