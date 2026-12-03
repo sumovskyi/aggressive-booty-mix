@@ -271,11 +271,13 @@
     heartPump = 1.0;
     pulseMeterHeart();
 
+    const baseHr = sampleAtTime(getGlobalTime()).hr;
+    const maxHeadroom = Math.max(0, 176 - baseHr);
     if (manual) {
-      whipHeat = Math.min(68, whipHeat + 8);
+      whipHeat = Math.min(maxHeadroom, whipHeat + 8);
       if (!isPlaying) playLeashSnap();
     } else {
-      whipHeat = Math.min(14, whipHeat + 1.1);
+      whipHeat = Math.min(Math.min(14, maxHeadroom), whipHeat + 1.1);
     }
 
     if (motionPaused && !manual) return;
@@ -768,7 +770,9 @@
     prevFrameMs = now;
 
     if (whipHeat > 0) {
-      whipHeat = Math.max(0, whipHeat - 0.025);
+      // Cool down visibly right away (~4.5 bpm/sec when paused, ~3 bpm/sec while playing)
+      const coolRate = isPlaying ? 3.0 : 4.5;
+      whipHeat = Math.max(0, whipHeat - dtSec * coolRate);
     }
 
     const gTime = getGlobalTime();
