@@ -803,22 +803,92 @@
 @media (max-width: 60rem) {
   .hero {
     min-height: auto;
-    padding-block: var(--space-xl);
+    padding-block: var(--space-md) var(--space-xl);
   }
-  .hero-grid,
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+  /* Flatten wrappers on mobile so Alex sits directly above the live beats, oscilloscope, and Play controls */
+  .hero-console,
+  .portrait-stage {
+    display: contents;
+  }
+  .hero-console h1 {
+    order: 1;
+    font-size: clamp(2.1rem, 9.5vw, 3.25rem);
+    max-width: none;
+  }
+  .hero-console h1 br {
+    display: none;
+  }
+  .stage-frame {
+    order: 2;
+    max-width: 100%;
+    aspect-ratio: 16 / 10;
+    box-shadow: 4px 4px 0 var(--color-accent-2);
+  }
+  .stage-img {
+    object-position: 50% 6%;
+  }
+  .scope-box {
+    order: 3;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scope-readouts {
+    border-right: 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    padding: var(--space-xs) var(--space-md);
+    justify-content: space-between;
+    gap: var(--space-md);
+  }
+  .scope-stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-xs);
+  }
+  .scope-stat .figure {
+    font-size: var(--text-2xl);
+  }
+  .scope-canvas-wrap {
+    height: 76px;
+  }
+  .player-cluster {
+    order: 4;
+    gap: var(--space-xs);
+  }
+  .player-row {
+    gap: var(--space-xs);
+  }
+  .player-buttons {
+    flex: 1 1 auto;
+    gap: var(--space-xs);
+  }
+  .player-buttons .btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding-inline: var(--space-sm);
+    font-size: var(--text-sm);
+    box-shadow: 4px 4px 0 var(--color-accent-2);
+  }
+  .player-meta {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: var(--space-2xs);
+  }
+  .wave-canvas {
+    height: 54px;
+  }
+  .hero-console .lead {
+    order: 5;
+    font-size: var(--text-md);
+    padding-top: var(--space-2xs);
+  }
   .section-head-split,
   .duel-grid,
   .ember-inner,
   .footer-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .scope-box {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .scope-readouts {
-    border-right: 0;
-    border-bottom: var(--rule-bar) solid var(--color-rule);
-    justify-content: space-between;
   }
   .score-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -840,12 +910,38 @@
 }
 
 @media (max-width: 40rem) {
+  .nav-inner {
+    min-height: 52px;
+  }
   .wordmark {
     font-size: var(--text-sm);
     gap: var(--space-xs);
   }
   .nav-links {
     gap: var(--space-sm);
+  }
+  .stage-frame {
+    aspect-ratio: 16 / 10.5;
+  }
+  .stage-footer-bar {
+    left: var(--space-xs);
+    right: var(--space-xs);
+    bottom: var(--space-xs);
+  }
+  .stage-hud {
+    padding: var(--space-2xs) var(--space-xs);
+    font-size: var(--text-xs);
+  }
+  .stage-pause-btn {
+    min-height: 36px;
+    padding-inline: var(--space-sm);
+    font-size: var(--text-xs);
+  }
+  .wave-meta {
+    font-size: var(--text-xs);
+  }
+  #wave-part-label {
+    display: none;
   }
   .score-grid {
     grid-template-columns: minmax(0, 1fr);
