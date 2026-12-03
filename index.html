@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aggressive Booty 3, 55-Minute Running Mix and Pulse Monitor</title>
-  <meta name="description" content="Listen to the 55-minute Logic Pro running mix that climbs from 121 to 136 BPM, synced with a pixel belt-whip trainer and real Strava heart rate data.">
+  <title>Heart Wrangler, Alex Herasimovich — Aggressive Booty 3</title>
+  <meta name="description" content="Alex Herasimovich has your heart on a leash. Press play on Aggressive Booty 3 (55:04, 121 to 136 BPM) and watch what happens when the kick comes in.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Chivo:wght@400;700;900&family=Silkscreen:wght@700&display=swap" rel="stylesheet">
@@ -13,34 +13,60 @@
 <body>
   <header class="site-header">
     <div class="container nav-inner">
-      <a class="wordmark" href="#top" aria-label="Aggressive Booty 3 home">Aggressive Booty 3</a>
+      <a class="wordmark" href="#top" aria-label="Alex Herasimovich, Heart Wrangler home">
+        <svg class="pixel-heart-mark" width="22" height="20" viewBox="0 0 11 10" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="0" width="3" height="1"></rect>
+          <rect x="7" y="0" width="3" height="1"></rect>
+          <rect x="0" y="1" width="5" height="1"></rect>
+          <rect x="6" y="1" width="5" height="1"></rect>
+          <rect x="0" y="2" width="11" height="3"></rect>
+          <rect x="1" y="5" width="9" height="1"></rect>
+          <rect x="2" y="6" width="7" height="1"></rect>
+          <rect x="3" y="7" width="5" height="1"></rect>
+          <rect x="4" y="8" width="3" height="1"></rect>
+          <rect x="5" y="9" width="1" height="1"></rect>
+        </svg>
+        <span>Alex Herasimovich</span>
+      </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#pulse-chart">Pulse</a>
         <a href="#chapters">Drops</a>
-        <a href="#run-log">Run</a>
+        <a href="#the-set">The set</a>
       </nav>
     </div>
   </header>
 
   <main id="top">
-    <section class="hero" aria-label="Mix player and pixel belt trainer">
+    <section class="hero" aria-label="Heart Wrangler mix player">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <h1 class="display-rgb">Whipped to 163&nbsp;BPM</h1>
-          <p class="lead">Fifty-five minutes climbing from 121 to 136&nbsp;BPM for hard road runs.</p>
+          <h1 class="display-rgb">Heart<br>Wrangler.</h1>
+          <p class="lead">Alex has this heart on a leash. Press play and watch what happens when the kick comes in.</p>
 
           <div class="live-meters" aria-live="polite">
             <div class="meter-cell">
-              <span class="meter-label">Track tempo</span>
+              <span class="meter-label">Kick tempo</span>
               <div class="meter-value">
-                <span class="figure figure--acid" id="live-bpm">129</span>
+                <span class="figure figure--acid" id="live-bpm">121</span>
                 <span class="meter-unit">BPM</span>
               </div>
             </div>
             <div class="meter-cell">
-              <span class="meter-label">Runner pulse</span>
+              <span class="meter-label">Heart on leash</span>
               <div class="meter-value">
-                <span class="figure figure--ember" id="live-hr">152</span>
+                <svg class="meter-heart" id="meter-heart" width="22" height="20" viewBox="0 0 11 10" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+                  <rect x="1" y="0" width="3" height="1"></rect>
+                  <rect x="7" y="0" width="3" height="1"></rect>
+                  <rect x="0" y="1" width="5" height="1"></rect>
+                  <rect x="6" y="1" width="5" height="1"></rect>
+                  <rect x="0" y="2" width="11" height="3"></rect>
+                  <rect x="1" y="5" width="9" height="1"></rect>
+                  <rect x="2" y="6" width="7" height="1"></rect>
+                  <rect x="3" y="7" width="5" height="1"></rect>
+                  <rect x="4" y="8" width="3" height="1"></rect>
+                  <rect x="5" y="9" width="1" height="1"></rect>
+                </svg>
+                <span class="figure figure--ember" id="live-hr">94</span>
                 <span class="meter-unit">bpm</span>
               </div>
             </div>
@@ -57,7 +83,7 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
                 <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"></path>
               </svg>
-              <span>Crack belt</span>
+              <span>Pull the leash</span>
             </button>
           </div>
         </div>
@@ -70,22 +96,22 @@
               src="./assets/dj-frame-0.png"
               width="640"
               height="640"
-              alt="16-bit pixel-art portrait of the DJ holding a leather belt over an ember background, ready to whip on the beat"
+              alt="16-bit pixel-art portrait of Alex Herasimovich holding a leather belt over an ember background, controlling the pulse on every kick"
               fetchpriority="high"
             >
             <div class="stage-hud" role="status" aria-live="polite">
-              <span>Whip pace</span>
-              <span class="stage-hud-state" id="whip-status">Standby</span>
+              <span>Leash</span>
+              <span class="stage-hud-state" id="whip-status">Loose</span>
             </div>
           </div>
 
-          <div class="ecg-bar crt">
-            <canvas class="ecg-canvas" id="ecg-canvas" width="760" height="64" role="img" aria-label="Live heart rate ECG trace pulsing in sync with the track beat"></canvas>
+          <div class="leash-bar crt">
+            <canvas class="ecg-canvas" id="ecg-canvas" width="760" height="84" role="img" aria-label="Live pixel heart tethered by a leash pulsing and firing an ECG trace in sync with Alex's track kicks"></canvas>
           </div>
 
           <div class="transport">
             <span class="transport-time" id="time-display">00:00 / 55:04</span>
-            <label class="visually-hidden" for="audio-scrub">Seek mix timeline</label>
+            <label class="visually-hidden" for="audio-scrub">Seek Aggressive Booty 3 timeline</label>
             <input class="scrub" id="audio-scrub" type="range" min="0" max="3304" step="1" value="0">
             <div class="transport-controls">
               <button type="button" class="btn btn--secondary btn--compact" id="mute-toggle" aria-pressed="false">Mute</button>
@@ -98,33 +124,33 @@
       </div>
     </section>
 
-    <section class="score-band" aria-label="Measured mix and run totals">
+    <section class="score-band" aria-label="Measured track numbers">
       <div class="container score-grid">
         <div class="score-item">
           <div class="score-num">
             <span class="figure figure--ember">55:04</span>
           </div>
-          <span class="score-label">Full Logic Pro set length</span>
+          <span class="score-label">Aggressive Booty 3 runtime</span>
         </div>
         <div class="score-item">
           <div class="score-num">
             <span class="figure figure--acid">7,104</span>
           </div>
-          <span class="score-label">Measured kicks across the mix</span>
+          <span class="score-label">Measured kicks across the set</span>
         </div>
         <div class="score-item">
           <div class="score-num">
-            <span class="figure figure--ember">5:10</span>
-            <span class="score-unit">/km</span>
+            <span class="figure figure--ember">136</span>
+            <span class="score-unit">BPM</span>
           </div>
-          <span class="score-label">Average pace held on Strava</span>
+          <span class="score-label">Top tempo in the closing stretch</span>
         </div>
         <div class="score-item">
           <div class="score-num">
-            <span class="figure figure--acid">4:52</span>
-            <span class="score-unit">/km</span>
+            <span class="figure figure--acid">-7.1</span>
+            <span class="score-unit">dBFS</span>
           </div>
-          <span class="score-label">Fastest split during the surge</span>
+          <span class="score-label">Average RMS master loudness</span>
         </div>
       </div>
     </section>
@@ -132,19 +158,19 @@
     <section class="chart-section" id="pulse-chart">
       <div class="container">
         <div class="section-head-split">
-          <h2>Tempo climbs, pulse follows</h2>
-          <p class="lead">Click anywhere across the 55-minute graph to jump the audio and sync the whip speed to that exact minute.</p>
+          <h2>How Alex drives the pulse</h2>
+          <p class="lead">Click anywhere across the 55-minute graph to jump the track and tighten the leash on that exact minute.</p>
         </div>
 
         <div class="chart-well">
           <div class="chart-canvas-wrap">
-            <canvas class="pulse-canvas" id="pulse-canvas" width="1240" height="360" role="img" aria-label="Chart comparing measured track BPM from 121 to 136 against runner heart rate from 94 to 163 beats per minute across 55 minutes"></canvas>
+            <canvas class="pulse-canvas" id="pulse-canvas" width="1240" height="360" role="img" aria-label="Chart plotting Aggressive Booty 3 tempo from 121 to 136 BPM alongside the rising heart pulse curve and sub-bass kick energy across 55 minutes"></canvas>
           </div>
           <div class="chart-legend">
             <div class="legend-items">
-              <span class="legend-item"><span class="swatch swatch--ember" aria-hidden="true"></span>Runner heart rate (94 to 163&nbsp;bpm)</span>
-              <span class="legend-item"><span class="swatch swatch--acid" aria-hidden="true"></span>Track tempo (120.9 to 136.0&nbsp;BPM)</span>
-              <span class="legend-item"><span class="swatch swatch--bass" aria-hidden="true"></span>Sub-bass energy</span>
+              <span class="legend-item"><span class="swatch swatch--ember" aria-hidden="true"></span>Leashed heart pulse (94 to 163&nbsp;bpm)</span>
+              <span class="legend-item"><span class="swatch swatch--acid" aria-hidden="true"></span>Alex's track tempo (120.9 to 136.0&nbsp;BPM)</span>
+              <span class="legend-item"><span class="swatch swatch--bass" aria-hidden="true"></span>Sub-bass kick load</span>
             </div>
             <span class="chart-readout" id="chart-readout">Minute 00:00, 121 BPM, 94 bpm pulse</span>
           </div>
@@ -155,8 +181,8 @@
     <section class="chapters-section" id="chapters">
       <div class="container">
         <div class="section-head">
-          <h2>Six drops across the set</h2>
-          <p class="lead">Select any measured peak to drop straight into that tempo pocket.</p>
+          <h2>Six gears of the leash</h2>
+          <p class="lead">Pick any measured peak in Aggressive Booty 3 and drop straight into the kick.</p>
         </div>
 
         <ol class="chapter-list" id="chapter-list">
@@ -164,8 +190,8 @@
             <button type="button" class="chapter-row" data-seek="360" aria-current="true">
               <span class="figure chapter-time">06:00</span>
               <span class="chapter-meta">
-                <span class="chapter-title">Warmup lock-in</span>
-                <span class="chapter-desc">Opening bass groove locks stride into Zone&nbsp;3.</span>
+                <span class="chapter-title">Leash on</span>
+                <span class="chapter-desc">Opening bass groove locks the pulse into steady motion.</span>
               </span>
               <span class="chapter-bpm">123.0&nbsp;BPM</span>
             </button>
@@ -174,8 +200,8 @@
             <button type="button" class="chapter-row" data-seek="630">
               <span class="figure chapter-time">10:30</span>
               <span class="chapter-meta">
-                <span class="chapter-title">First surge</span>
-                <span class="chapter-desc">Sub-bass peaks right as heart rate crosses 155&nbsp;bpm.</span>
+                <span class="chapter-title">First yank</span>
+                <span class="chapter-desc">Sub-bass spikes hard and drags the heart above 150&nbsp;bpm.</span>
               </span>
               <span class="chapter-bpm">126.0&nbsp;BPM</span>
             </button>
@@ -184,7 +210,7 @@
             <button type="button" class="chapter-row" data-seek="1141">
               <span class="figure chapter-time">19:01</span>
               <span class="chapter-meta">
-                <span class="chapter-title">Mid-tempo grind</span>
+                <span class="chapter-title">Heavy pressure</span>
                 <span class="chapter-desc">Highest full-spectrum loudness of the entire master.</span>
               </span>
               <span class="chapter-bpm">128.0&nbsp;BPM</span>
@@ -194,8 +220,8 @@
             <button type="button" class="chapter-row" data-seek="2072">
               <span class="figure chapter-time">34:32</span>
               <span class="chapter-meta">
-                <span class="chapter-title">Mid-run whip</span>
-                <span class="chapter-desc">Steady 130&nbsp;BPM drive holds form through the hills.</span>
+                <span class="chapter-title">Mid-set whip</span>
+                <span class="chapter-desc">Relentless 130&nbsp;BPM pocket with zero slack in the line.</span>
               </span>
               <span class="chapter-bpm">129.7&nbsp;BPM</span>
             </button>
@@ -204,8 +230,8 @@
             <button type="button" class="chapter-row" data-seek="2433">
               <span class="figure chapter-time">40:33</span>
               <span class="chapter-meta">
-                <span class="chapter-title">Second wind</span>
-                <span class="chapter-desc">Heavy kick return pushing past the 8&nbsp;km marker.</span>
+                <span class="chapter-title">Tighter grip</span>
+                <span class="chapter-desc">Low-end kick comes back thicker as the tempo climbs.</span>
               </span>
               <span class="chapter-bpm">129.4&nbsp;BPM</span>
             </button>
@@ -214,8 +240,8 @@
             <button type="button" class="chapter-row" data-seek="3003">
               <span class="figure chapter-time">50:03</span>
               <span class="chapter-meta">
-                <span class="chapter-title">Final kick</span>
-                <span class="chapter-desc">Top gear at 136&nbsp;BPM all the way to the finish line.</span>
+                <span class="chapter-title">Full redline</span>
+                <span class="chapter-desc">Closing 136&nbsp;BPM gear that pins the heart monitor at peak.</span>
               </span>
               <span class="chapter-bpm">136.0&nbsp;BPM</span>
             </button>
@@ -224,63 +250,64 @@
       </div>
     </section>
 
-    <section class="duel-section" id="run-log">
+    <section class="duel-section" id="the-set">
       <div class="container duel-grid">
         <div class="duel-table-wrap">
-          <h2>One mix, one road run</h2>
+          <h2>Inside Aggressive Booty 3</h2>
           <table class="duel-table">
             <thead>
               <tr>
-                <th scope="col">Metric</th>
-                <th scope="col" class="col-mix">The mix</th>
-                <th scope="col" class="col-run">The run</th>
+                <th scope="col">Stage</th>
+                <th scope="col" class="col-mix">Track signal</th>
+                <th scope="col" class="col-run">Leash effect</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row" class="duel-row-head">Duration</th>
-                <td class="duel-val">55:04 total</td>
-                <td class="duel-val">54:12 moving (54:24 elapsed)</td>
+                <th scope="row" class="duel-row-head">Opening</th>
+                <td class="duel-val">120.9 to 124.3&nbsp;BPM</td>
+                <td class="duel-val">Sets the groove and hooks the beat</td>
               </tr>
               <tr>
-                <th scope="row" class="duel-row-head">Rate</th>
-                <td class="duel-val">120.9 to 136.0&nbsp;BPM</td>
-                <td class="duel-val">152&nbsp;bpm avg, 163&nbsp;bpm max</td>
+                <th scope="row" class="duel-row-head">Middle</th>
+                <td class="duel-val">126.0 to 129.7&nbsp;BPM</td>
+                <td class="duel-val">Tightens pulse into sustained drive</td>
               </tr>
               <tr>
-                <th scope="row" class="duel-row-head">Intensity</th>
-                <td class="duel-val">-7.1&nbsp;dBFS average RMS</td>
-                <td class="duel-val">5:10&nbsp;/km avg, 4:52&nbsp;/km best</td>
+                <th scope="row" class="duel-row-head">Closing</th>
+                <td class="duel-val">135.2 to 136.0&nbsp;BPM</td>
+                <td class="duel-val">Fastest belt snap, redline heart rate</td>
               </tr>
               <tr>
-                <th scope="row" class="duel-row-head">Source</th>
+                <th scope="row" class="duel-row-head">Master</th>
                 <td class="duel-val">Logic Pro X 10.7.8, 48&nbsp;kHz</td>
-                <td class="duel-val">Strava heart rate log</td>
+                <td class="duel-val">7,104 kicks across 55:04 unbroken</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <figure class="proof-figure">
-          <div class="proof-frame crt">
-            <img
-              src="./assets/strava_run.png"
-              width="470"
-              height="1024"
-              alt="Strava run summary showing 5:10 per kilometer average pace, 54:12 moving time, 152 bpm average heart rate, and 163 bpm max heart rate"
-              loading="lazy"
-            >
+        <div class="gear-deck">
+          <h3>Test the leash tension</h3>
+          <p class="gear-note">Jump straight to any tempo gear and track every kick your heart takes this session.</p>
+          <div class="gear-counter">
+            <span class="meter-label">Kicks taken live</span>
+            <span class="figure figure--acid" id="kicks-count">0</span>
           </div>
-          <figcaption class="proof-caption">Actual Strava run logged against Mix_Agressive_Booty3.mp3 from start to finish.</figcaption>
-        </figure>
+          <div class="gear-buttons">
+            <button type="button" class="btn btn--secondary btn--compact gear-jump" data-seek="360">Loose, 123 BPM</button>
+            <button type="button" class="btn btn--secondary btn--compact gear-jump" data-seek="2072">Tight, 130 BPM</button>
+            <button type="button" class="btn btn--secondary btn--compact gear-jump" data-seek="3003">Redline, 136 BPM</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="ember-band" aria-label="Jump to final kick">
+    <section class="ember-band" aria-label="Jump to full redline">
       <div class="container ember-inner">
         <p class="ember-statement">Minute 50 hits 136&nbsp;BPM</p>
         <div class="ember-side">
-          <p>Skip the warmup and drop straight into the fastest stretch of the set.</p>
+          <p>Skip the buildup and let Alex pull the leash straight into redline.</p>
           <button type="button" class="btn btn--dark" id="jump-final">Jump to 50:03</button>
         </div>
       </div>
@@ -290,14 +317,28 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-colophon">
-        <a class="wordmark" href="#top" aria-label="Back to top">Aggressive Booty 3</a>
-        <p class="footer-note">Analyzed directly from Mix_Agressive_Booty3.mp3 (Logic Pro X, 48&nbsp;kHz) and paired with a 54-minute Strava run. Self-contained static page ready for Netlify Drop, GitHub Pages, or Cloudflare Pages.</p>
+        <a class="wordmark" href="#top" aria-label="Back to top">
+          <svg class="pixel-heart-mark" width="22" height="20" viewBox="0 0 11 10" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="1" y="0" width="3" height="1"></rect>
+            <rect x="7" y="0" width="3" height="1"></rect>
+            <rect x="0" y="1" width="5" height="1"></rect>
+            <rect x="6" y="1" width="5" height="1"></rect>
+            <rect x="0" y="2" width="11" height="3"></rect>
+            <rect x="1" y="5" width="9" height="1"></rect>
+            <rect x="2" y="6" width="7" height="1"></rect>
+            <rect x="3" y="7" width="5" height="1"></rect>
+            <rect x="4" y="8" width="3" height="1"></rect>
+            <rect x="5" y="9" width="1" height="1"></rect>
+          </svg>
+          <span>Alex Herasimovich</span>
+        </a>
+        <p class="footer-note">Aggressive Booty 3 by Alex Herasimovich. Tempo, sub-bass kick energy, and chapter markers analyzed directly from Mix_Agressive_Booty3.mp3 (Logic Pro X, 48&nbsp;kHz).</p>
       </div>
       <nav class="footer-links" aria-label="Footer">
         <a href="#top">Player</a>
-        <a href="#pulse-chart">Pulse chart</a>
-        <a href="#chapters">Mix chapters</a>
-        <a href="#run-log">Run log</a>
+        <a href="#pulse-chart">Pulse</a>
+        <a href="#chapters">Drops</a>
+        <a href="#the-set">The set</a>
       </nav>
     </div>
   </footer>
