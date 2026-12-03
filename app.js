@@ -87,21 +87,19 @@
     { src: "./audio/part2.mp3", start: 2204.016, duration: 1100.160 },
   ];
 
-  // State
+  // Keep <audio> 100% NATIVE (never hijack with MediaElementAudioSourceNode)
+  // so iOS Chrome / Safari and Android keep playing cleanly in the background
+  // when switching to Strava or locking the screen!
   let currentPartIdx = 0;
   let pendingSeekToken = 0;
   let isPlaying = false;
-  let audioCtx = null;
-  let analyser = null;
-  let freqData = null;
-  let audioWired = false;
+  let sfxCtx = null; // used ONLY for optional short whip sound when paused
   let currentBpm = DATA.start_bpm || 121;
   let currentHr = 94;
   let whipHeat = 0;
   let kicksTaken = 0;
   let lastBeatMs = performance.now();
   let lastHeartMs = performance.now();
-  let lastBassKickMs = 0;
   let scopeScroll = 0;
   let leashPull = 0;
   let heartPump = 0;
@@ -110,8 +108,11 @@
   let hoverIdx = -1;
   let waveHoverFrac = -1;
   let waveDragging = false;
+  let lastPosUpdateMs = 0;
+  const prefetchedParts = new Set([0]);
 
   const dropFracs = (DATA.chapters || []).map((c) => c.time_sec / DATA.duration_sec);
+  const dropTimes = (DATA.chapters || []).map((c) => c.time_sec);
 
   function fmtTime(sec) {
     const s = Math.max(0, Math.floor(sec));
@@ -129,6 +130,7 @@
       hr: DATA.hr_curve[idx] ?? 152,
       bass: DATA.bass_curve[idx] ?? 0.5,
       energy: DATA.rms_curve[idx] ?? 0.5,
+      bright: DATA.bright_curve ? (DATA.bright_curve[idx] ?? 0.5) : 0.5,
     };
   }
 
@@ -144,22 +146,81 @@
     return 0;
   }
 
-  function wireWebAudio() {
-    if (audioWired) return;
+  // Warm the browser HTTP cache for the next segment ~30s before handoff
+  function prefetchPart(idx) {
+    if (idx < 0 || idx >= AUDIO_PARTS.length || prefetchedParts.has(idx)) return;
+    prefetchedParts.add(idx);
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      const src = audioCtx.createMediaElementSource(audio);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.65;
-      freqData = new Uint8Array(analyser.frequencyBinCount);
-      src.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      audioWired = true;
+      fetch(AUDIO_PARTS[idx].src, { method: "GET", headers: { Range: "bytes=0-524287" } }).catch(() => {});
     } catch {
-      audioWired = false;
+      // ignore on file://
+    }
+  }
+
+  // Media Session API for iOS/Android Lock Screen, Control Center, AirPods & background controls
+  function setupMediaSession() {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      const artUrl = new URL("./assets/dj-frame-0.png", window.location.href).href;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: "Aggressive Booty 3 (Heart Wrangler)",
+        artist: "Alex Herasimovich",
+        album: "320 kbps Master · 55:04",
+        artwork: [
+          { src: artUrl, sizes: "640x640", type: "image/png" },
+        ],
+      });
+
+      navigator.mediaSession.setActionHandler("play", () => {
+        if (audio.paused) togglePlay();
+      });
+      navigator.mediaSession.setActionHandler("pause", () => {
+        if (!audio.paused) togglePlay();
+      });
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+        const offset = details?.seekOffset || 15;
+        seekGlobal(getGlobalTime() - offset, !audio.paused);
+      });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => {
+        const offset = details?.seekOffset || 15;
+        seekGlobal(getGlobalTime() + offset, !audio.paused);
+      });
+      navigator.mediaSession.setActionHandler("seekto", (details) => {
+        if (typeof details?.seekTime === "number") {
+          seekGlobal(details.seekTime, !audio.paused);
+        }
+      });
+      navigator.mediaSession.setActionHandler("previoustrack", () => {
+        const cur = getGlobalTime();
+        const prev = [...dropTimes].reverse().find((t) => t < cur - 5) ?? 0;
+        seekGlobal(prev, true);
+      });
+      navigator.mediaSession.setActionHandler("nexttrack", () => {
+        const cur = getGlobalTime();
+        const next = dropTimes.find((t) => t > cur + 5) ?? dropTimes[0] ?? 0;
+        seekGlobal(next, true);
+      });
+    } catch {
+      // Some browsers restrict a subset of handlers
+    }
+  }
+
+  function syncMediaSessionPosition(globalSec) {
+    if (!("mediaSession" in navigator)) return;
+    const now = performance.now();
+    if (now - lastPosUpdateMs < 900) return;
+    lastPosUpdateMs = now;
+    try {
+      navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+      if (typeof navigator.mediaSession.setPositionState === "function") {
+        navigator.mediaSession.setPositionState({
+          duration: DATA.duration_sec,
+          playbackRate: audio.playbackRate || 1,
+          position: Math.max(0, Math.min(DATA.duration_sec, globalSec)),
+        });
+      }
+    } catch {
+      // ignore position state errors
     }
   }
 
@@ -167,18 +228,18 @@
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      if (!sfxCtx) sfxCtx = new AC();
+      if (sfxCtx.state === "suspended") sfxCtx.resume();
+      const now = sfxCtx.currentTime;
+      const osc = sfxCtx.createOscillator();
+      const gain = sfxCtx.createGain();
       osc.type = "triangle";
       osc.frequency.setValueAtTime(195, now);
       osc.frequency.exponentialRampToValueAtTime(46, now + 0.09);
       gain.gain.setValueAtTime(0.28, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(sfxCtx.destination);
       osc.start(now);
       osc.stop(now + 0.12);
     } catch {
@@ -248,6 +309,11 @@
     playIcon.innerHTML = playing
       ? '<rect x="5" y="4" width="5" height="16"></rect><rect x="14" y="4" width="5" height="16"></rect>'
       : '<polygon points="6,4 20,12 6,20"></polygon>';
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+      } catch {}
+    }
     if (!playing) {
       whipStatusEl.textContent = leashStatusText();
       djSprite.src = framePaths[0];
@@ -256,14 +322,11 @@
   }
 
   async function togglePlay() {
-    wireWebAudio();
-    if (audioCtx && audioCtx.state === "suspended") {
-      await audioCtx.resume();
-    }
     if (audio.paused) {
       try {
         await audio.play();
         setPlayUI(true);
+        setupMediaSession();
         triggerBeltWhip(false);
       } catch {
         setPlayUI(false);
@@ -290,13 +353,10 @@
         // ignore if not seekable yet
       }
       if (shouldPlay) {
-        wireWebAudio();
-        if (audioCtx && audioCtx.state === "suspended") {
-          await audioCtx.resume();
-        }
         try {
           await audio.play();
           setPlayUI(true);
+          setupMediaSession();
           triggerBeltWhip(false);
         } catch {
           // ignore autoplay restriction
@@ -313,8 +373,10 @@
       } else {
         audio.addEventListener("loadedmetadata", finishSeek, { once: true });
       }
-    } else {
+    } else if (audio.readyState >= 1) {
       finishSeek();
+    } else {
+      audio.addEventListener("loadedmetadata", finishSeek, { once: true });
     }
   }
 
@@ -359,6 +421,16 @@
     if (hoverIdx < 0) {
       chartReadout.textContent = `Minute ${fmtTime(sec)}, ${s.bpm.toFixed(1)} BPM, ${s.hr} bpm pulse`;
     }
+
+    // Pre-cache next lossless MP3 segment 35s before boundary for smooth background handoff
+    const curPart = AUDIO_PARTS[currentPartIdx];
+    if (curPart && currentPartIdx < AUDIO_PARTS.length - 1) {
+      if (sec >= curPart.start + curPart.duration - 35) {
+        prefetchPart(currentPartIdx + 1);
+      }
+    }
+
+    syncMediaSessionPosition(sec);
   }
 
   function drawPixelHeart(ctx, cx, cy, px, fillCol, highlightCol) {
@@ -380,40 +452,33 @@
     ctx.fillRect(x0 + 1 * px, y0 + 3 * px, px, px);
   }
 
-  // Analytical crisp P-QRS-T heartbeat waveform for multi-beat oscilloscope display
   function qrsSample(phase01) {
-    // phase01 in [0, 1) for one heartbeat cycle
     if (phase01 > 0.14 && phase01 < 0.22) {
-      // P-wave bump
       return 0.14 * Math.sin(((phase01 - 0.14) / 0.08) * Math.PI);
     }
     if (phase01 >= 0.28 && phase01 < 0.31) {
-      // Q dip
       return -0.18 * ((phase01 - 0.28) / 0.03);
     }
     if (phase01 >= 0.31 && phase01 < 0.35) {
-      // Tall sharp R-peak
       const u = (phase01 - 0.31) / 0.04;
       return u < 0.5 ? -0.18 + u * 2 * 1.18 : 1.0 - (u - 0.5) * 2 * 1.48;
     }
     if (phase01 >= 0.35 && phase01 < 0.39) {
-      // S-recovery
       return -0.48 * (1 - (phase01 - 0.35) / 0.04);
     }
     if (phase01 >= 0.46 && phase01 < 0.58) {
-      // T-wave
       return 0.22 * Math.sin(((phase01 - 0.46) / 0.12) * Math.PI);
     }
     return 0;
   }
 
-  // Draw the Unified Heart-on-a-Leash + Grid Oscilloscope inside the hero console
-  function drawHeartLeashMonitor(bassLevel, dtSec) {
+  // Unified Heart-on-a-Leash + Grid Oscilloscope driven from real measured track energy & tempo
+  function drawHeartLeashMonitor(sample, dtSec) {
     const ctx = ecgCanvas.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = ecgCanvas.getBoundingClientRect();
     const w = Math.max(240, Math.round(rect.width));
-    const h = Math.max(96, Math.round(rect.height));
+    const h = Math.max(72, Math.round(rect.height));
     if (ecgCanvas.width !== w * dpr || ecgCanvas.height !== h * dpr) {
       ecgCanvas.width = w * dpr;
       ecgCanvas.height = h * dpr;
@@ -426,7 +491,7 @@
     ctx.fillStyle = colors.paper;
     ctx.fillRect(0, 0, w, h);
 
-    // 1. Oscilloscope grid across entire screen (crisp 18px grid cells)
+    // Oscilloscope grid
     const grid = 18;
     ctx.strokeStyle = colors.paper3;
     ctx.lineWidth = 1;
@@ -442,31 +507,32 @@
     ctx.stroke();
 
     const midY = Math.round(h * 0.54);
-    const leashZoneW = Math.min(138, Math.round(w * 0.33));
+    const leashZoneW = Math.min(132, Math.round(w * 0.34));
     const scopeStartX = leashZoneW + 10;
 
-    // Subtle FFT spectrum bars inside oscilloscope zone when playing
-    if (analyser && freqData && isPlaying) {
-      analyser.getByteFrequencyData(freqData);
+    // Real-time beat-driven EQ bars behind oscilloscope (uses pre-analyzed bass/energy/brightness so native audio stays background-safe!)
+    if (isPlaying && !motionPaused) {
       const bars = 16;
       const sw = w - scopeStartX - 8;
       const bw = sw / bars;
+      const nowS = performance.now() * 0.008;
       ctx.fillStyle = colors.paper2;
       for (let i = 0; i < bars; i++) {
-        const mag = freqData[i * 2] / 255;
-        const bh = mag * h * 0.72;
+        const bandWeight = i < 5 ? sample.bass : i < 11 ? sample.energy : sample.bright;
+        const pulse = 0.45 + 0.55 * leashPull * (i < 6 ? 1.1 : 0.7);
+        const ripple = 0.75 + 0.25 * Math.sin(nowS + i * 0.85);
+        const bh = Math.min(h * 0.72, Math.max(4, bandWeight * pulse * ripple * h * 0.65));
         ctx.fillRect(scopeStartX + i * bw + 2, h - bh, bw - 4, bh);
       }
     }
 
-    // 2. LEFT CHAMBER: Buckle anchor + pixel leather leash + tethered pumping 16-bit heart
+    // LEFT CHAMBER: Buckle + stepped pixel leather leash + tethered pumping 16-bit heart
     const tension = Math.min(1, leashPull + (isPlaying ? 0.3 : 0));
     const buckleX = 12;
     const heartRestX = leashZoneW - 22;
     const heartX = Math.round(heartRestX - leashPull * 18);
     const heartY = midY + Math.round(Math.sin(performance.now() * 0.045) * leashPull * 2);
 
-    // Buckle ring
     ctx.fillStyle = colors.ink;
     ctx.fillRect(buckleX, midY - 8, 12, 16);
     ctx.fillStyle = colors.paper;
@@ -474,7 +540,6 @@
     ctx.fillStyle = leashPull > 0.35 ? colors.acid : colors.ember;
     ctx.fillRect(buckleX + 9, midY - 2, 5, 4);
 
-    // Stepped pixel leash
     const leashStart = buckleX + 13;
     const leashEnd = heartX - 16;
     const steps = 16;
@@ -491,7 +556,6 @@
       ctx.fillRect(x, y, 4, 2);
     }
 
-    // Spark pixels on kick yank
     if (leashPull > 0.4 && !motionPaused) {
       const sx = Math.round((leashStart + leashEnd) * 0.55);
       ctx.fillStyle = colors.acid;
@@ -501,27 +565,22 @@
       ctx.fillRect(sx + 2, midY - 18, 3, 3);
     }
 
-    // Heart collar clasp + pumping 16-bit heart
     ctx.fillStyle = colors.ink;
     ctx.fillRect(heartX - 18, heartY - 3, 5, 6);
-    const px = heartPump > 0.35 ? 3 : 2.5;
+    const px = heartPump > 0.35 ? 3 : 2;
     const isRedline = currentHr >= 158;
     const heartFill = heartPump > 0.5 && isRedline ? colors.acid : colors.ember;
-    drawPixelHeart(ctx, heartX, heartY, Math.round(px), heartFill, colors.ink);
+    drawPixelHeart(ctx, heartX, heartY, px, heartFill, colors.ink);
 
-    // 3. RIGHT CHAMBER: Multi-beat scrolling ECG oscilloscope trace!
-    // Speed & cycle count scale directly with live heart rate (currentHr)!
+    // RIGHT CHAMBER: Multi-beat scrolling ECG oscilloscope trace
     const beatsPerSec = currentHr / 60;
     if (!motionPaused) {
       scopeScroll += dtSec * beatsPerSec * (isPlaying ? 1.0 : 0.65);
     }
     const scopeW = Math.max(80, w - scopeStartX - 10);
-    // Show ~2.6 to 4.2 full heartbeat spikes across the screen depending on live HR!
     const visibleCycles = 2.0 + ((currentHr - 90) / 80) * 2.2;
-    const amp = h * 0.38 * (1 + bassLevel * 0.18 + leashPull * 0.14);
+    const amp = h * 0.38 * (1 + sample.bass * 0.16 + leashPull * 0.14);
 
-    ctx.strokeStyle = isRedline ? colors.acid : colors.acid;
-    // Use Ember under 150 bpm? Acid on dark oscilloscope pops insanely crisp (just like phosphor CRT!), switching to Ember spikes when leash yanks!
     ctx.strokeStyle = leashPull > 0.35 ? colors.ember : colors.acid;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -537,14 +596,14 @@
     ctx.stroke();
   }
 
-  // Draw Interactive 110-Bar Real Audio Waveform Scrubber right under the Play button
+  // Interactive 110-Bar Real Audio Waveform Scrubber
   function drawWaveform() {
     if (!waveCanvas) return;
     const ctx = waveCanvas.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = waveCanvas.getBoundingClientRect();
-    const w = Math.max(240, Math.round(rect.width));
-    const h = Math.max(56, Math.round(rect.height));
+    const w = Math.max(220, Math.round(rect.width));
+    const h = Math.max(48, Math.round(rect.height));
     if (waveCanvas.width !== w * dpr || waveCanvas.height !== h * dpr) {
       waveCanvas.width = w * dpr;
       waveCanvas.height = h * dpr;
@@ -554,28 +613,26 @@
     ctx.fillStyle = colors.paper2;
     ctx.fillRect(0, 0, w, h);
 
-    const padX = 12;
+    const padX = 10;
     const innerW = w - padX * 2;
     const midY = h / 2;
     const n = DATA.n_bins;
     const step = innerW / n;
-    const barW = Math.max(2, Math.floor(step * 0.62));
+    const barW = Math.max(1.5, Math.floor(step * 0.62));
     const playFrac = Math.max(0, Math.min(1, getGlobalTime() / DATA.duration_sec));
     const playIdx = Math.floor(playFrac * n);
 
-    // Draw drop pip ticks along top rail
     ctx.fillStyle = colors.acid;
     dropFracs.forEach((f) => {
       const dx = Math.round(padX + f * innerW);
-      ctx.fillRect(dx - 1, 3, 2, 5);
+      ctx.fillRect(dx - 1, 3, 2, 4);
     });
 
-    // Draw all 110 real audio amplitude + bass bars mirrored vertically
     for (let i = 0; i < n; i++) {
       const e = DATA.rms_curve[i] ?? 0.4;
       const b = DATA.bass_curve[i] ?? 0.4;
       const mag = Math.max(0.14, Math.min(1, e * 0.65 + b * 0.45));
-      const bh = Math.max(6, Math.round(mag * (h - 22)));
+      const bh = Math.max(6, Math.round(mag * (h - 20)));
       const x = Math.round(padX + i * step);
       const y = Math.round(midY - bh / 2);
 
@@ -591,33 +648,31 @@
       ctx.fillRect(x, y, barW, bh);
     }
 
-    // Crisp vertical Ember/Acid playhead line
     const px = Math.round(padX + playFrac * innerW);
     ctx.fillStyle = colors.ink;
-    ctx.fillRect(px - 1, 6, 2, h - 12);
+    ctx.fillRect(px - 1, 5, 2, h - 10);
 
-    // Hover preview line
     if (waveHoverFrac >= 0) {
       const hx = Math.round(padX + waveHoverFrac * innerW);
       ctx.fillStyle = colors.acid;
-      ctx.fillRect(hx, 6, 2, h - 12);
+      ctx.fillRect(hx, 5, 2, h - 10);
     }
   }
 
-  // Draw Section 3 Interactive Tempo vs Pulse Chart
+  // Section 3 Interactive Tempo vs Pulse Chart
   function drawPulseChart() {
     const ctx = pulseCanvas.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = pulseCanvas.getBoundingClientRect();
-    const cw = Math.max(320, Math.round(rect.width));
-    const ch = Math.max(240, Math.round(rect.height));
+    const cw = Math.max(280, Math.round(rect.width));
+    const ch = Math.max(220, Math.round(rect.height));
     if (pulseCanvas.width !== cw * dpr || pulseCanvas.height !== ch * dpr) {
       pulseCanvas.width = cw * dpr;
       pulseCanvas.height = ch * dpr;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const pad = { top: 24, right: 20, bottom: 36, left: 48 };
+    const pad = { top: 24, right: 16, bottom: 36, left: 42 };
     const pw = cw - pad.left - pad.right;
     const ph = ch - pad.top - pad.bottom;
 
@@ -641,7 +696,7 @@
       ctx.lineTo(pad.left + pw, y);
       ctx.stroke();
       ctx.fillStyle = colors.muted;
-      ctx.fillText(String(val), pad.left - 10, y);
+      ctx.fillText(String(val), pad.left - 8, y);
     });
 
     ctx.textAlign = "center";
@@ -706,7 +761,7 @@
     }
   }
 
-  // Main animation loop
+  // Main animation loop (automatically pauses rendering when tab is backgrounded while native <audio> keeps playing!)
   let prevFrameMs = performance.now();
   function tick(now) {
     const dtSec = Math.min(0.05, Math.max(0.001, (now - prevFrameMs) / 1000));
@@ -716,13 +771,8 @@
       whipHeat = Math.max(0, whipHeat - 0.025);
     }
 
-    let bassNorm = 0;
-    if (isPlaying && analyser && freqData) {
-      analyser.getByteFrequencyData(freqData);
-      let sum = 0;
-      for (let i = 1; i <= 6; i++) sum += freqData[i];
-      bassNorm = sum / (6 * 255);
-    }
+    const gTime = getGlobalTime();
+    const curSample = sampleAtTime(gTime);
 
     const heartInterval = 60000 / Math.max(70, currentHr);
     if (!motionPaused && now - lastHeartMs >= heartInterval) {
@@ -733,27 +783,44 @@
 
     const beatInterval = 60000 / Math.max(115, currentBpm);
     if (isPlaying) {
-      const elapsed = now - lastBeatMs;
-      if (
-        (bassNorm > 0.72 && elapsed > beatInterval * 0.72 && now - lastBassKickMs > 260) ||
-        elapsed >= beatInterval
-      ) {
+      if (now - lastBeatMs >= beatInterval) {
         lastBeatMs = now;
-        lastBassKickMs = now;
         triggerBeltWhip(false);
       }
-      updateTelemetry(getGlobalTime());
+      updateTelemetry(gTime);
     } else if (whipHeat > 0) {
-      updateTelemetry(getGlobalTime());
+      updateTelemetry(gTime);
     }
 
-    drawHeartLeashMonitor(bassNorm, dtSec);
+    drawHeartLeashMonitor(curSample, dtSec);
     drawWaveform();
     drawPulseChart();
     requestAnimationFrame(tick);
   }
 
-  // Show persistent mini-dock only when hero scrolls out of view
+  // Sync UI state when user controls playback from iOS/Android Lock Screen or AirPods!
+  audio.addEventListener("play", () => {
+    setPlayUI(true);
+    setupMediaSession();
+  });
+  audio.addEventListener("pause", () => {
+    // Only mark paused if we aren't mid-segment transition
+    if (!audio.ended) setPlayUI(false);
+  });
+  audio.addEventListener("timeupdate", () => {
+    // Runs even while backgrounded/switching back from Strava so telemetry & prefetch stay synced
+    if (!audio.paused) {
+      updateTelemetry(getGlobalTime());
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      updateTelemetry(getGlobalTime());
+      setPlayUI(!audio.paused);
+    }
+  });
+
+  // Persistent bottom dock when hero scrolls out of view
   if (heroSection && miniDock && "IntersectionObserver" in window) {
     const io = new IntersectionObserver(
       (entries) => {
@@ -765,7 +832,7 @@
     io.observe(heroSection);
   }
 
-  // Events
+  // Controls
   playToggle.addEventListener("click", togglePlay);
   if (dockPlay) dockPlay.addEventListener("click", togglePlay);
 
@@ -795,7 +862,7 @@
   // Waveform interactive click, drag, hover, and keyboard seek
   function waveFracFromPointer(e) {
     const rect = waveCanvas.getBoundingClientRect();
-    const padX = 12;
+    const padX = 10;
     const innerW = Math.max(1, rect.width - padX * 2);
     return Math.max(0, Math.min(1, (e.clientX - rect.left - padX) / innerW));
   }
@@ -805,7 +872,8 @@
     waveCanvas.setPointerCapture(e.pointerId);
     const frac = waveFracFromPointer(e);
     waveHoverFrac = frac;
-    seekGlobal(frac * DATA.duration_sec, isPlaying);
+    const sec = frac * DATA.duration_sec;
+    updateTelemetry(sec);
   });
 
   waveCanvas.addEventListener("pointermove", (e) => {
@@ -817,12 +885,15 @@
       waveHoverInfo.textContent = `Jump to ${fmtTime(sec)} (${s.bpm.toFixed(1)} BPM, ${s.hr} bpm pulse)`;
     }
     if (waveDragging) {
-      seekGlobal(sec, isPlaying);
+      updateTelemetry(sec);
     }
   });
 
-  waveCanvas.addEventListener("pointerup", () => {
+  waveCanvas.addEventListener("pointerup", (e) => {
+    if (!waveDragging) return;
     waveDragging = false;
+    const frac = waveFracFromPointer(e);
+    seekGlobal(frac * DATA.duration_sec, true);
   });
 
   waveCanvas.addEventListener("pointerleave", () => {
@@ -872,8 +943,8 @@
 
   function chartIndexFromPointer(e) {
     const rect = pulseCanvas.getBoundingClientRect();
-    const padLeft = 48;
-    const padRight = 20;
+    const padLeft = 42;
+    const padRight = 16;
     const pw = Math.max(1, rect.width - padLeft - padRight);
     const x = e.clientX - rect.left - padLeft;
     const frac = Math.max(0, Math.min(1, x / pw));
@@ -900,6 +971,7 @@
   });
 
   // Initial render
+  setupMediaSession();
   updateTelemetry(0);
   drawWaveform();
   drawPulseChart();

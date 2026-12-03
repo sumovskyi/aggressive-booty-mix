@@ -799,7 +799,22 @@
   color: var(--color-ink);
 }
 
-/* Responsive (under 60rem & 40rem) */
+/* Responsive (under 72rem, 60rem & 40rem) */
+@media (max-width: 72rem) {
+  .scope-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scope-readouts {
+    border-right: 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    padding: var(--space-xs) var(--space-md);
+    justify-content: space-between;
+  }
+  .scope-canvas-wrap {
+    height: 86px;
+  }
+}
+
 @media (max-width: 60rem) {
   .hero {
     min-height: auto;
@@ -960,7 +975,16 @@
     height: 280px;
   }
   .duel-table thead th {
-    font-size: var(--text-lg);
+    font-size: var(--text-md);
+    white-space: normal;
+  }
+  .duel-table th,
+  .duel-table td {
+    padding: var(--space-sm) var(--space-xs);
+    font-size: var(--text-sm);
+  }
+  .duel-row-head {
+    white-space: normal;
   }
   .mini-right .mini-stat {
     display: none;
