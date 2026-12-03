@@ -1,12 +1,12 @@
-/* Hallmark · shape: Workbench · genre: playful · theme: Arcade (deal 1/3, manual) · job: listen · draw: arcade-mix-02
- * hero: Stage · nav: edge-aligned · footer: colophon block · imagery: Alex Herasimovich 16-bit pixel whip sprites · signature: Heart Wrangler CRT deck with live tethered pixel heart, belt whip, and ECG pulse · arcade: ember/grille
+/* Hallmark · shape: Workbench · genre: playful · theme: Arcade (deal 1/3, manual) · job: listen · draw: arcade-mix-03
+ * hero: Stage · nav: edge-aligned · footer: colophon block · imagery: Alex Herasimovich 16-bit pixel whip sprites · signature: unified Heart Wrangler oscilloscope, 110-bar real waveform scrubber, and full 1:1 Alex CRT whip portrait · arcade: ember/grille
  * axes: dark/pixel/chromatic-ember · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, cut all Strava metrics and proof so every screen belongs exclusively to Alex Herasimovich, Aggressive Booty 3, and the heart-on-a-leash mechanic */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: H, moved Play, timestamp, mute, and real 110-bar waveform directly together under the Heart-on-a-Leash oscilloscope so zero controls sit split across columns */
 
 @import url("./tokens.css");
 @import url("./base.css");
 
-/* CRT grille and scanline texture (only on stage and monitor bars, never under prose) */
+/* CRT grille and scanline texture (only on stage and oscilloscope, never under prose) */
 .crt {
   position: relative;
   isolation: isolate;
@@ -168,7 +168,7 @@
   text-shadow: -2px 0 0 var(--color-crt-r), 2px 0 0 var(--color-crt-c);
 }
 
-/* Hero (Stage posture: 5fr left Heart Wrangler pitch + live meters, 7fr right Alex CRT cabinet) */
+/* Hero (Stage posture: 7fr unified command console on left, 5fr full 1:1 Alex CRT portrait on right) */
 .hero {
   min-height: calc(100dvh - 66px);
   display: grid;
@@ -177,39 +177,42 @@
 }
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--space-2xl);
   align-items: center;
 }
-.hero-copy {
+.hero-console {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
   min-width: 0;
 }
-.hero-copy .lead {
+.hero-console .lead {
   color: var(--color-ink-2);
 }
 
-/* Hero live Kick BPM vs Leashed Heart Rate readout */
-.live-meters {
+/* Unified Live Pulse + Tethered Heart Oscilloscope Box */
+.scope-box {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: var(--rule-hair) solid var(--color-rule);
-  border-bottom: var(--rule-hair) solid var(--color-rule);
-  padding-block: var(--space-md);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  background: var(--color-paper-2);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
-.meter-cell {
+.scope-readouts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper-2);
+}
+.scope-stat {
   display: flex;
   flex-direction: column;
   gap: var(--space-2xs);
-  padding-right: var(--space-md);
-  min-width: 0;
-}
-.meter-cell + .meter-cell {
-  border-left: var(--rule-hair) solid var(--color-rule);
-  padding-left: var(--space-lg);
-  padding-right: 0;
 }
 .meter-label {
   font-size: var(--text-sm);
@@ -245,42 +248,104 @@
 .figure--ember {
   color: var(--color-accent);
 }
-.meter-value .figure {
+.scope-stat .figure {
   font-size: var(--text-figure-hero);
 }
 .meter-unit {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   font-weight: 700;
   color: var(--color-ink-2);
 }
-.hero-actions {
+.scope-canvas-wrap {
+  min-width: 0;
+  height: 112px;
+  background: var(--color-paper);
+}
+.ecg-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Unified Player Controls + Interactive 110-Bar Real Audio Waveform */
+.player-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.player-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.player-buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-md);
-  padding-top: var(--space-xs);
+}
+.player-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.transport-time {
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Interactive Heart Wrangler CRT Cabinet */
-.cabinet {
+/* Interactive 110-bar Waveform Scrubber */
+.wave-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.wave-canvas {
+  width: 100%;
+  height: 68px;
+  display: block;
+  cursor: pointer;
   background: var(--color-paper-2);
   border: var(--rule-bar) solid var(--color-rule);
   border-radius: var(--radius-card);
-  padding: var(--space-md);
+  touch-action: none;
+}
+.wave-canvas:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.wave-meta {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-sm);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Full-Frame 1:1 16-Bit Pixel Stage of Alex Herasimovich */
+.portrait-stage {
   min-width: 0;
+  display: flex;
+  justify-content: center;
 }
 .stage-frame {
   position: relative;
   border: var(--rule-bar) solid var(--color-ink);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
   background: var(--color-paper);
-  aspect-ratio: 6 / 5;
-  max-height: 430px;
+  aspect-ratio: 1 / 1;
   width: 100%;
+  max-width: 520px;
 }
 .stage-img {
   width: 100%;
@@ -295,17 +360,24 @@
 .stage-frame.is-whip .stage-img {
   transform: scale(1.035) translateY(3px);
 }
-.stage-hud {
+.stage-footer-bar {
   position: absolute;
   left: var(--space-sm);
+  right: var(--space-sm);
   bottom: var(--space-sm);
   z-index: var(--z-raised);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.stage-hud {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-sm);
   background: var(--color-paper);
   border: var(--rule-bar) solid var(--color-ink);
-  padding: var(--space-2xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--color-ink);
@@ -313,48 +385,49 @@
 .stage-hud-state {
   color: var(--color-accent-2);
 }
-
-/* Live Heart-on-a-Leash + ECG Monitor Canvas */
-.leash-bar {
-  width: 100%;
-  height: 84px;
+.stage-pause-btn {
   background: var(--color-paper);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-.ecg-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
+  border-color: var(--color-ink);
 }
 
-/* Compact Audio Transport inside Cabinet */
-.transport {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-sm);
-  padding-top: var(--space-2xs);
+/* Persistent bottom quick dock when scrolled past hero */
+.mini-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-paper-2);
+  border-top: var(--rule-bar) solid var(--color-accent);
+  padding-block: var(--space-xs);
 }
-.transport-time {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-ink-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.scrub {
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-.transport-controls {
+.mini-dock-inner {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.mini-left,
+.mini-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+.mini-time,
+.mini-stat {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.mini-stat--ember {
+  color: var(--color-accent);
+}
+.mini-top-link {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Section 2: Score Line Band (Figures composition) */
@@ -687,10 +760,11 @@
   max-width: 34ch;
 }
 
-/* Footer (Colophon block) */
+/* Footer (Colophon block, extra bottom space so sticky dock never obscures links) */
 .site-footer {
   border-top: var(--rule-bar) solid var(--color-rule);
-  padding-block: var(--space-2xl);
+  padding-top: var(--space-2xl);
+  padding-bottom: var(--space-3xl);
   background: var(--color-paper);
 }
 .footer-grid {
@@ -738,6 +812,14 @@
   .footer-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .scope-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scope-readouts {
+    border-right: 0;
+    border-bottom: var(--rule-bar) solid var(--color-rule);
+    justify-content: space-between;
+  }
   .score-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -778,14 +860,14 @@
     border-top: 0;
     padding-top: 0;
   }
-  .transport {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .chart-canvas-wrap {
     height: 280px;
   }
   .duel-table thead th {
     font-size: var(--text-lg);
+  }
+  .mini-right .mini-stat {
+    display: none;
   }
 }
 

@@ -3,13 +3,13 @@
   if (!DATA) return;
 
   const audio = document.getElementById("mix-audio");
+  const heroSection = document.getElementById("hero-section");
   const playToggle = document.getElementById("play-toggle");
   const playLabel = document.getElementById("play-label");
   const playIcon = document.getElementById("play-icon");
   const whipBoostBtn = document.getElementById("whip-boost");
   const muteToggle = document.getElementById("mute-toggle");
   const motionToggle = document.getElementById("motion-toggle");
-  const scrub = document.getElementById("audio-scrub");
   const timeDisplay = document.getElementById("time-display");
   const liveBpmEl = document.getElementById("live-bpm");
   const liveHrEl = document.getElementById("live-hr");
@@ -18,12 +18,21 @@
   const stageFrame = document.getElementById("stage-frame");
   const djSprite = document.getElementById("dj-sprite");
   const ecgCanvas = document.getElementById("ecg-canvas");
+  const waveCanvas = document.getElementById("wave-canvas");
+  const waveHoverInfo = document.getElementById("wave-hover-info");
   const pulseCanvas = document.getElementById("pulse-canvas");
   const chartReadout = document.getElementById("chart-readout");
   const kicksCountEl = document.getElementById("kicks-count");
   const chapterRows = Array.from(document.querySelectorAll(".chapter-row"));
   const gearJumpBtns = Array.from(document.querySelectorAll(".gear-jump"));
   const jumpFinalBtn = document.getElementById("jump-final");
+
+  // Bottom scroll dock
+  const miniDock = document.getElementById("mini-dock");
+  const dockPlay = document.getElementById("dock-play");
+  const dockTime = document.getElementById("dock-time");
+  const dockBpm = document.getElementById("dock-bpm");
+  const dockHr = document.getElementById("dock-hr");
 
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let motionPaused = prefersReduced;
@@ -44,7 +53,7 @@
     im.src = src;
   });
 
-  // 11x10 pixel heart sprite bitmap (matches the Alex Herasimovich pixel heart mark)
+  // 11x10 pixel heart sprite bitmap
   const HEART_BITMAP = [
     "01110001110",
     "11111011111",
@@ -58,7 +67,7 @@
     "00000100000",
   ];
 
-  // Read live theme colours from CSS tokens so canvas stays 100% tokenized
+  // Live theme tokens
   const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const colors = {
     paper: cssVar("--color-paper") || "#1d1124",
@@ -78,7 +87,7 @@
     { src: "./audio/part2.mp3", start: 2204.016, duration: 1100.160 },
   ];
 
-  // Live state
+  // State
   let currentPartIdx = 0;
   let pendingSeekToken = 0;
   let isPlaying = false;
@@ -93,14 +102,16 @@
   let lastBeatMs = performance.now();
   let lastHeartMs = performance.now();
   let lastBassKickMs = 0;
-  let ecgPhase = 0;
-  let leashPull = 0; // 0 = slack, 1 = snapped taut by Alex's belt whip
-  let heartPump = 0; // 0..1 scale pulse on heart
+  let scopeScroll = 0;
+  let leashPull = 0;
+  let heartPump = 0;
   let activeWhipTimeout = null;
   let heartBeatTimeout = null;
   let hoverIdx = -1;
+  let waveHoverFrac = -1;
+  let waveDragging = false;
 
-  const ecgPoints = new Float32Array(135);
+  const dropFracs = (DATA.chapters || []).map((c) => c.time_sec / DATA.duration_sec);
 
   function fmtTime(sec) {
     const s = Math.max(0, Math.floor(sec));
@@ -119,6 +130,18 @@
       bass: DATA.bass_curve[idx] ?? 0.5,
       energy: DATA.rms_curve[idx] ?? 0.5,
     };
+  }
+
+  function getGlobalTime() {
+    const part = AUDIO_PARTS[currentPartIdx] || AUDIO_PARTS[0];
+    return Math.min(DATA.duration_sec, part.start + (audio.currentTime || 0));
+  }
+
+  function findPartIndex(globalSec) {
+    for (let i = AUDIO_PARTS.length - 1; i >= 0; i--) {
+      if (globalSec >= AUDIO_PARTS[i].start) return i;
+    }
+    return 0;
   }
 
   function wireWebAudio() {
@@ -183,7 +206,6 @@
   function triggerBeltWhip(manual = false) {
     kicksTaken += 1;
     if (kicksCountEl) kicksCountEl.textContent = kicksTaken.toLocaleString("en-US");
-    ecgPhase = 1.0;
     leashPull = 1.0;
     heartPump = 1.0;
     pulseMeterHeart();
@@ -221,7 +243,8 @@
   function setPlayUI(playing) {
     isPlaying = playing;
     playToggle.setAttribute("aria-pressed", String(playing));
-    playLabel.textContent = playing ? "Pause mix" : "Play the mix";
+    playLabel.textContent = playing ? "Pause mix" : "Play mix";
+    if (dockPlay) dockPlay.textContent = playing ? "Pause mix" : "Play mix";
     playIcon.innerHTML = playing
       ? '<rect x="5" y="4" width="5" height="16"></rect><rect x="14" y="4" width="5" height="16"></rect>'
       : '<polygon points="6,4 20,12 6,20"></polygon>';
@@ -251,18 +274,6 @@
     }
   }
 
-  function getGlobalTime() {
-    const part = AUDIO_PARTS[currentPartIdx] || AUDIO_PARTS[0];
-    return Math.min(DATA.duration_sec, part.start + (audio.currentTime || 0));
-  }
-
-  function findPartIndex(globalSec) {
-    for (let i = AUDIO_PARTS.length - 1; i >= 0; i--) {
-      if (globalSec >= AUDIO_PARTS[i].start) return i;
-    }
-    return 0;
-  }
-
   function seekGlobal(globalSec, shouldPlay) {
     const clamped = Math.max(0, Math.min(DATA.duration_sec - 0.5, globalSec));
     const targetIdx = findPartIndex(clamped);
@@ -276,7 +287,7 @@
       try {
         audio.currentTime = localSec;
       } catch {
-        // ignore if media not yet seekable
+        // ignore if not seekable yet
       }
       if (shouldPlay) {
         wireWebAudio();
@@ -288,7 +299,7 @@
           setPlayUI(true);
           triggerBeltWhip(false);
         } catch {
-          // autoplay may be blocked before user gesture
+          // ignore autoplay restriction
         }
       }
     };
@@ -307,7 +318,7 @@
     }
   }
 
-  async function seekAndPlay(sec) {
+  function seekAndPlay(sec) {
     seekGlobal(sec, true);
   }
 
@@ -317,11 +328,23 @@
     const targetHr = Math.min(176, Math.round(s.hr + whipHeat));
     currentHr = targetHr;
 
-    liveBpmEl.textContent = String(Math.round(currentBpm));
-    liveHrEl.textContent = String(currentHr);
-    scrub.value = String(Math.floor(sec));
-    timeDisplay.textContent = `${fmtTime(sec)} / ${DATA.duration_label}`;
+    const bpmStr = String(Math.round(currentBpm));
+    const hrStr = String(currentHr);
+    const timeStr = `${fmtTime(sec)} / ${DATA.duration_label}`;
+
+    liveBpmEl.textContent = bpmStr;
+    liveHrEl.textContent = hrStr;
+    timeDisplay.textContent = timeStr;
     whipStatusEl.textContent = leashStatusText();
+
+    if (dockTime) dockTime.textContent = timeStr;
+    if (dockBpm) dockBpm.textContent = `${bpmStr} BPM`;
+    if (dockHr) dockHr.textContent = `${hrStr} bpm pulse`;
+
+    if (waveCanvas) {
+      waveCanvas.setAttribute("aria-valuenow", String(Math.floor(sec)));
+      waveCanvas.setAttribute("aria-valuetext", `${fmtTime(sec)} of ${DATA.duration_label}`);
+    }
 
     let activeChapter = 0;
     for (let i = 0; i < chapterRows.length; i++) {
@@ -338,7 +361,6 @@
     }
   }
 
-  // Draw crisp 16-bit pixel heart at (cx, cy) with pixel size `px`
   function drawPixelHeart(ctx, cx, cy, px, fillCol, highlightCol) {
     const cols = HEART_BITMAP[0].length;
     const rows = HEART_BITMAP.length;
@@ -353,134 +375,233 @@
         }
       }
     }
-    // Tiny retro pixel glint on upper-left lobe
     ctx.fillStyle = highlightCol;
     ctx.fillRect(x0 + 2 * px, y0 + 2 * px, px, px);
     ctx.fillRect(x0 + 1 * px, y0 + 3 * px, px, px);
   }
 
-  // Draw the Live Heart-on-a-Leash + ECG Monitor inside the cabinet
-  function drawHeartLeashMonitor(bassLevel) {
-    const ctx = ecgCanvas.getContext("2d");
-    const w = ecgCanvas.width;
-    const h = ecgCanvas.height;
-
-    // Smoothly decay leash snap & heart pump
-    leashPull = Math.max(0, leashPull - 0.065);
-    heartPump = Math.max(0, heartPump - 0.08);
-
-    // Shift ECG history left
-    for (let i = 0; i < ecgPoints.length - 1; i++) {
-      ecgPoints[i] = ecgPoints[i + 1];
+  // Analytical crisp P-QRS-T heartbeat waveform for multi-beat oscilloscope display
+  function qrsSample(phase01) {
+    // phase01 in [0, 1) for one heartbeat cycle
+    if (phase01 > 0.14 && phase01 < 0.22) {
+      // P-wave bump
+      return 0.14 * Math.sin(((phase01 - 0.14) / 0.08) * Math.PI);
     }
+    if (phase01 >= 0.28 && phase01 < 0.31) {
+      // Q dip
+      return -0.18 * ((phase01 - 0.28) / 0.03);
+    }
+    if (phase01 >= 0.31 && phase01 < 0.35) {
+      // Tall sharp R-peak
+      const u = (phase01 - 0.31) / 0.04;
+      return u < 0.5 ? -0.18 + u * 2 * 1.18 : 1.0 - (u - 0.5) * 2 * 1.48;
+    }
+    if (phase01 >= 0.35 && phase01 < 0.39) {
+      // S-recovery
+      return -0.48 * (1 - (phase01 - 0.35) / 0.04);
+    }
+    if (phase01 >= 0.46 && phase01 < 0.58) {
+      // T-wave
+      return 0.22 * Math.sin(((phase01 - 0.46) / 0.12) * Math.PI);
+    }
+    return 0;
+  }
 
-    let val = 0;
-    if (ecgPhase > 0.72) val = 0.92;
-    else if (ecgPhase > 0.54) val = -0.45;
-    else if (ecgPhase > 0.36) val = 0.24;
-    else val = Math.sin(performance.now() * 0.015) * 0.03 + bassLevel * 0.08;
-    ecgPhase = Math.max(0, ecgPhase - 0.095);
-    ecgPoints[ecgPoints.length - 1] = val;
+  // Draw the Unified Heart-on-a-Leash + Grid Oscilloscope inside the hero console
+  function drawHeartLeashMonitor(bassLevel, dtSec) {
+    const ctx = ecgCanvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = ecgCanvas.getBoundingClientRect();
+    const w = Math.max(240, Math.round(rect.width));
+    const h = Math.max(96, Math.round(rect.height));
+    if (ecgCanvas.width !== w * dpr || ecgCanvas.height !== h * dpr) {
+      ecgCanvas.width = w * dpr;
+      ecgCanvas.height = h * dpr;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    leashPull = Math.max(0, leashPull - 0.06);
+    heartPump = Math.max(0, heartPump - 0.075);
 
     ctx.fillStyle = colors.paper;
     ctx.fillRect(0, 0, w, h);
 
-    const midY = Math.round(h * 0.52);
-    const leashStartX = 24;
-    const ecgStartX = 228;
-
-    // Subtle divider between leash chamber and ECG wave
-    ctx.strokeStyle = colors.rule;
+    // 1. Oscilloscope grid across entire screen (crisp 18px grid cells)
+    const grid = 18;
+    ctx.strokeStyle = colors.paper3;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(ecgStartX, midY + 0.5);
-    ctx.lineTo(w, midY + 0.5);
+    for (let x = grid; x < w; x += grid) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+    }
+    for (let y = grid; y < h; y += grid) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+    }
     ctx.stroke();
 
-    // Live FFT frequency bars subtly behind ECG section
+    const midY = Math.round(h * 0.54);
+    const leashZoneW = Math.min(138, Math.round(w * 0.33));
+    const scopeStartX = leashZoneW + 10;
+
+    // Subtle FFT spectrum bars inside oscilloscope zone when playing
     if (analyser && freqData && isPlaying) {
       analyser.getByteFrequencyData(freqData);
-      const bars = 20;
-      const ecgW = w - ecgStartX;
-      const bw = ecgW / bars;
-      ctx.fillStyle = colors.paper3;
+      const bars = 16;
+      const sw = w - scopeStartX - 8;
+      const bw = sw / bars;
+      ctx.fillStyle = colors.paper2;
       for (let i = 0; i < bars; i++) {
         const mag = freqData[i * 2] / 255;
         const bh = mag * h * 0.72;
-        ctx.fillRect(ecgStartX + i * bw + 2, h - bh, bw - 4, bh);
+        ctx.fillRect(scopeStartX + i * bw + 2, h - bh, bw - 4, bh);
       }
     }
 
-    // 1. LEFT ZONE: Alex's buckle anchor + pixel leash + tethered pixel heart
-    // Heart snaps leftward toward Alex when leashPull spikes!
-    const tension = Math.min(1, leashPull + (isPlaying ? 0.25 : 0));
-    const heartX = Math.round(176 - leashPull * 28);
-    const heartY = midY + Math.round(Math.sin(performance.now() * 0.04) * leashPull * 2);
+    // 2. LEFT CHAMBER: Buckle anchor + pixel leather leash + tethered pumping 16-bit heart
+    const tension = Math.min(1, leashPull + (isPlaying ? 0.3 : 0));
+    const buckleX = 12;
+    const heartRestX = leashZoneW - 22;
+    const heartX = Math.round(heartRestX - leashPull * 18);
+    const heartY = midY + Math.round(Math.sin(performance.now() * 0.045) * leashPull * 2);
 
-    // Draw buckle ring on far left (Alex's end of the belt leash)
+    // Buckle ring
     ctx.fillStyle = colors.ink;
-    ctx.fillRect(10, midY - 9, 14, 18);
+    ctx.fillRect(buckleX, midY - 8, 12, 16);
     ctx.fillStyle = colors.paper;
-    ctx.fillRect(14, midY - 5, 6, 10);
+    ctx.fillRect(buckleX + 3, midY - 5, 6, 10);
     ctx.fillStyle = leashPull > 0.35 ? colors.acid : colors.ember;
-    ctx.fillRect(20, midY - 3, 6, 6);
+    ctx.fillRect(buckleX + 9, midY - 2, 5, 4);
 
-    // Draw stepped pixel leather leash stretching from buckle (24) to heart collar (heartX - 20)
-    const leashEndX = heartX - 18;
-    const segments = 26;
-    const sag = (1 - tension) * 16; // sags when loose, snaps straight & tight on kick!
-    ctx.fillStyle = leashPull > 0.4 ? colors.acid : colors.ember;
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const x = Math.round(leashStartX + t * (leashEndX - leashStartX));
+    // Stepped pixel leash
+    const leashStart = buckleX + 13;
+    const leashEnd = heartX - 16;
+    const steps = 16;
+    const sag = (1 - tension) * 14;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = Math.round(leashStart + t * (leashEnd - leashStart));
       const curveY = 4 * t * (1 - t) * sag;
-      const vibY = leashPull > 0.25 ? Math.sin(t * Math.PI * 5 + performance.now() * 0.08) * leashPull * 4 : 0;
-      const y = Math.round((midY + curveY + vibY) / 3) * 3;
-      // Dark leather strap core + bright ember/acid top edge
+      const vibY = leashPull > 0.2 ? Math.sin(t * Math.PI * 5 + performance.now() * 0.09) * leashPull * 3.5 : 0;
+      const y = Math.round((midY + curveY + vibY) / 2) * 2;
       ctx.fillStyle = colors.paper3;
-      ctx.fillRect(x, y + 3, 5, 4);
-      ctx.fillStyle = leashPull > 0.4 ? colors.acid : colors.ember;
-      ctx.fillRect(x, y, 5, 3);
+      ctx.fillRect(x, y + 2, 4, 3);
+      ctx.fillStyle = leashPull > 0.35 ? colors.acid : colors.ember;
+      ctx.fillRect(x, y, 4, 2);
     }
 
-    // Spark pixels popping off the leash when Alex cracks the belt!
-    if (leashPull > 0.45 && !motionPaused) {
+    // Spark pixels on kick yank
+    if (leashPull > 0.4 && !motionPaused) {
+      const sx = Math.round((leashStart + leashEnd) * 0.55);
       ctx.fillStyle = colors.acid;
-      const sx = Math.round((leashStartX + leashEndX) * 0.55);
-      ctx.fillRect(sx - 6, midY - 14, 4, 4);
-      ctx.fillRect(sx + 8, midY + 10, 4, 4);
+      ctx.fillRect(sx - 4, midY - 14, 3, 3);
+      ctx.fillRect(sx + 6, midY + 10, 3, 3);
       ctx.fillStyle = colors.ink;
       ctx.fillRect(sx + 2, midY - 18, 3, 3);
     }
 
-    // Collar clasp attached to the heart
+    // Heart collar clasp + pumping 16-bit heart
     ctx.fillStyle = colors.ink;
-    ctx.fillRect(heartX - 22, heartY - 4, 6, 8);
-
-    // Draw the tethered 16-bit pixel heart pumping on every beat!
-    const px = heartPump > 0.35 ? 4 : 3;
+    ctx.fillRect(heartX - 18, heartY - 3, 5, 6);
+    const px = heartPump > 0.35 ? 3 : 2.5;
     const isRedline = currentHr >= 158;
-    const heartFill = (heartPump > 0.5 && isRedline) ? colors.acid : colors.ember;
-    drawPixelHeart(ctx, heartX, heartY, px, heartFill, colors.ink);
+    const heartFill = heartPump > 0.5 && isRedline ? colors.acid : colors.ember;
+    drawPixelHeart(ctx, heartX, heartY, Math.round(px), heartFill, colors.ink);
 
-    // 2. RIGHT ZONE: Live ECG heart-rate trace streaming out of the heart
-    const ecgW = w - ecgStartX - 6;
-    const amp = h * 0.4;
-    ctx.strokeStyle = isRedline ? colors.acid : colors.ember;
-    ctx.lineWidth = 2.5;
+    // 3. RIGHT CHAMBER: Multi-beat scrolling ECG oscilloscope trace!
+    // Speed & cycle count scale directly with live heart rate (currentHr)!
+    const beatsPerSec = currentHr / 60;
+    if (!motionPaused) {
+      scopeScroll += dtSec * beatsPerSec * (isPlaying ? 1.0 : 0.65);
+    }
+    const scopeW = Math.max(80, w - scopeStartX - 10);
+    // Show ~2.6 to 4.2 full heartbeat spikes across the screen depending on live HR!
+    const visibleCycles = 2.0 + ((currentHr - 90) / 80) * 2.2;
+    const amp = h * 0.38 * (1 + bassLevel * 0.18 + leashPull * 0.14);
+
+    ctx.strokeStyle = isRedline ? colors.acid : colors.acid;
+    // Use Ember under 150 bpm? Acid on dark oscilloscope pops insanely crisp (just like phosphor CRT!), switching to Ember spikes when leash yanks!
+    ctx.strokeStyle = leashPull > 0.35 ? colors.ember : colors.acid;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    for (let i = 0; i < ecgPoints.length; i++) {
-      const x = ecgStartX + (i / (ecgPoints.length - 1)) * ecgW;
-      const y = midY - ecgPoints[i] * amp;
+    const samples = Math.min(220, Math.max(100, Math.round(scopeW)));
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples;
+      const x = scopeStartX + u * scopeW;
+      const cyc = ((u * visibleCycles - scopeScroll) % 1 + 1) % 1;
+      const y = midY - qrsSample(cyc) * amp;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+  }
 
-    // Leading live pixel square
-    const lastY = midY - ecgPoints[ecgPoints.length - 1] * amp;
+  // Draw Interactive 110-Bar Real Audio Waveform Scrubber right under the Play button
+  function drawWaveform() {
+    if (!waveCanvas) return;
+    const ctx = waveCanvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = waveCanvas.getBoundingClientRect();
+    const w = Math.max(240, Math.round(rect.width));
+    const h = Math.max(56, Math.round(rect.height));
+    if (waveCanvas.width !== w * dpr || waveCanvas.height !== h * dpr) {
+      waveCanvas.width = w * dpr;
+      waveCanvas.height = h * dpr;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = colors.paper2;
+    ctx.fillRect(0, 0, w, h);
+
+    const padX = 12;
+    const innerW = w - padX * 2;
+    const midY = h / 2;
+    const n = DATA.n_bins;
+    const step = innerW / n;
+    const barW = Math.max(2, Math.floor(step * 0.62));
+    const playFrac = Math.max(0, Math.min(1, getGlobalTime() / DATA.duration_sec));
+    const playIdx = Math.floor(playFrac * n);
+
+    // Draw drop pip ticks along top rail
     ctx.fillStyle = colors.acid;
-    ctx.fillRect(w - 7, lastY - 3, 5, 6);
+    dropFracs.forEach((f) => {
+      const dx = Math.round(padX + f * innerW);
+      ctx.fillRect(dx - 1, 3, 2, 5);
+    });
+
+    // Draw all 110 real audio amplitude + bass bars mirrored vertically
+    for (let i = 0; i < n; i++) {
+      const e = DATA.rms_curve[i] ?? 0.4;
+      const b = DATA.bass_curve[i] ?? 0.4;
+      const mag = Math.max(0.14, Math.min(1, e * 0.65 + b * 0.45));
+      const bh = Math.max(6, Math.round(mag * (h - 22)));
+      const x = Math.round(padX + i * step);
+      const y = Math.round(midY - bh / 2);
+
+      if (i === playIdx && (isPlaying || leashPull > 0.2)) {
+        ctx.fillStyle = colors.acid;
+      } else if (i <= playIdx) {
+        ctx.fillStyle = colors.ember;
+      } else if (waveHoverFrac >= 0 && i / n <= waveHoverFrac) {
+        ctx.fillStyle = colors.muted;
+      } else {
+        ctx.fillStyle = colors.rule;
+      }
+      ctx.fillRect(x, y, barW, bh);
+    }
+
+    // Crisp vertical Ember/Acid playhead line
+    const px = Math.round(padX + playFrac * innerW);
+    ctx.fillStyle = colors.ink;
+    ctx.fillRect(px - 1, 6, 2, h - 12);
+
+    // Hover preview line
+    if (waveHoverFrac >= 0) {
+      const hx = Math.round(padX + waveHoverFrac * innerW);
+      ctx.fillStyle = colors.acid;
+      ctx.fillRect(hx, 6, 2, h - 12);
+    }
   }
 
   // Draw Section 3 Interactive Tempo vs Pulse Chart
@@ -531,7 +652,6 @@
       ctx.fillText(`${min}m`, x, pad.top + ph + 10);
     });
 
-    // Sub-bass bars
     const barW = Math.max(2, pw / DATA.n_bins - 2);
     ctx.fillStyle = colors.paper3;
     for (let i = 0; i < DATA.n_bins; i++) {
@@ -539,7 +659,6 @@
       ctx.fillRect(xOf(i) - barW / 2, pad.top + ph - bh, barW, bh);
     }
 
-    // Track BPM curve (Acid)
     ctx.strokeStyle = colors.acid;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -551,7 +670,6 @@
     }
     ctx.stroke();
 
-    // Leashed heart pulse curve (Ember)
     ctx.strokeStyle = colors.ember;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -563,7 +681,6 @@
     }
     ctx.stroke();
 
-    // Playhead
     const playFrac = Math.max(0, Math.min(1, getGlobalTime() / DATA.duration_sec));
     const px = pad.left + playFrac * pw;
     ctx.strokeStyle = colors.ink;
@@ -590,7 +707,11 @@
   }
 
   // Main animation loop
+  let prevFrameMs = performance.now();
   function tick(now) {
+    const dtSec = Math.min(0.05, Math.max(0.001, (now - prevFrameMs) / 1000));
+    prevFrameMs = now;
+
     if (whipHeat > 0) {
       whipHeat = Math.max(0, whipHeat - 0.025);
     }
@@ -603,16 +724,13 @@
       bassNorm = sum / (6 * 255);
     }
 
-    // Heart pulses at live BPM (beats faster as Alex tightens the leash!)
     const heartInterval = 60000 / Math.max(70, currentHr);
     if (!motionPaused && now - lastHeartMs >= heartInterval) {
       lastHeartMs = now;
-      ecgPhase = 1.0;
       heartPump = Math.max(heartPump, 0.72);
       pulseMeterHeart();
     }
 
-    // Alex whips on every track kick
     const beatInterval = 60000 / Math.max(115, currentBpm);
     if (isPlaying) {
       const elapsed = now - lastBeatMs;
@@ -629,13 +747,27 @@
       updateTelemetry(getGlobalTime());
     }
 
-    drawHeartLeashMonitor(bassNorm);
+    drawHeartLeashMonitor(bassNorm, dtSec);
+    drawWaveform();
     drawPulseChart();
     requestAnimationFrame(tick);
   }
 
+  // Show persistent mini-dock only when hero scrolls out of view
+  if (heroSection && miniDock && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        const heroVisible = entries[0]?.isIntersecting ?? true;
+        miniDock.hidden = heroVisible;
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(heroSection);
+  }
+
   // Events
   playToggle.addEventListener("click", togglePlay);
+  if (dockPlay) dockPlay.addEventListener("click", togglePlay);
 
   whipBoostBtn.addEventListener("click", () => {
     triggerBeltWhip(true);
@@ -660,10 +792,58 @@
     whipStatusEl.textContent = leashStatusText();
   });
 
-  scrub.addEventListener("input", () => {
-    const t = Number(scrub.value);
-    if (Number.isFinite(t)) {
-      seekGlobal(t, isPlaying);
+  // Waveform interactive click, drag, hover, and keyboard seek
+  function waveFracFromPointer(e) {
+    const rect = waveCanvas.getBoundingClientRect();
+    const padX = 12;
+    const innerW = Math.max(1, rect.width - padX * 2);
+    return Math.max(0, Math.min(1, (e.clientX - rect.left - padX) / innerW));
+  }
+
+  waveCanvas.addEventListener("pointerdown", (e) => {
+    waveDragging = true;
+    waveCanvas.setPointerCapture(e.pointerId);
+    const frac = waveFracFromPointer(e);
+    waveHoverFrac = frac;
+    seekGlobal(frac * DATA.duration_sec, isPlaying);
+  });
+
+  waveCanvas.addEventListener("pointermove", (e) => {
+    const frac = waveFracFromPointer(e);
+    waveHoverFrac = frac;
+    const sec = frac * DATA.duration_sec;
+    const s = sampleAtTime(sec);
+    if (waveHoverInfo) {
+      waveHoverInfo.textContent = `Jump to ${fmtTime(sec)} (${s.bpm.toFixed(1)} BPM, ${s.hr} bpm pulse)`;
+    }
+    if (waveDragging) {
+      seekGlobal(sec, isPlaying);
+    }
+  });
+
+  waveCanvas.addEventListener("pointerup", () => {
+    waveDragging = false;
+  });
+
+  waveCanvas.addEventListener("pointerleave", () => {
+    if (!waveDragging) {
+      waveHoverFrac = -1;
+      if (waveHoverInfo) {
+        waveHoverInfo.textContent = "Click or drag waveform to jump anywhere in the 320 kbps set";
+      }
+    }
+  });
+
+  waveCanvas.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      seekGlobal(getGlobalTime() + 15, isPlaying);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      seekGlobal(getGlobalTime() - 15, isPlaying);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      togglePlay();
     }
   });
 
@@ -721,6 +901,7 @@
 
   // Initial render
   updateTelemetry(0);
+  drawWaveform();
   drawPulseChart();
   requestAnimationFrame(tick);
 })();

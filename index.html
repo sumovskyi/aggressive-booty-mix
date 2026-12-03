@@ -37,58 +37,97 @@
   </header>
 
   <main id="top">
-    <section class="hero" aria-label="Heart Wrangler mix player">
+    <section class="hero" id="hero-section" aria-label="Heart Wrangler mix player">
       <div class="container hero-grid">
-        <div class="hero-copy">
+        <div class="hero-console">
           <h1 class="display-rgb">Heart<br>Wrangler.</h1>
           <p class="lead">Alex has this heart on a leash. Press play and watch what happens when the kick comes in.</p>
 
-          <div class="live-meters" aria-live="polite">
-            <div class="meter-cell">
-              <span class="meter-label">Kick tempo</span>
-              <div class="meter-value">
-                <span class="figure figure--acid" id="live-bpm">121</span>
-                <span class="meter-unit">BPM</span>
+          <!-- Unified Live Pulse + Tethered Heart Oscilloscope -->
+          <div class="scope-box crt">
+            <div class="scope-readouts" aria-live="polite">
+              <div class="scope-stat">
+                <span class="meter-label">Kick</span>
+                <div class="meter-value">
+                  <span class="figure figure--acid" id="live-bpm">121</span>
+                  <span class="meter-unit">BPM</span>
+                </div>
+              </div>
+              <div class="scope-stat">
+                <span class="meter-label">Pulse</span>
+                <div class="meter-value">
+                  <svg class="meter-heart" id="meter-heart" width="20" height="18" viewBox="0 0 11 10" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="1" y="0" width="3" height="1"></rect>
+                    <rect x="7" y="0" width="3" height="1"></rect>
+                    <rect x="0" y="1" width="5" height="1"></rect>
+                    <rect x="6" y="1" width="5" height="1"></rect>
+                    <rect x="0" y="2" width="11" height="3"></rect>
+                    <rect x="1" y="5" width="9" height="1"></rect>
+                    <rect x="2" y="6" width="7" height="1"></rect>
+                    <rect x="3" y="7" width="5" height="1"></rect>
+                    <rect x="4" y="8" width="3" height="1"></rect>
+                    <rect x="5" y="9" width="1" height="1"></rect>
+                  </svg>
+                  <span class="figure figure--ember" id="live-hr">94</span>
+                  <span class="meter-unit">bpm</span>
+                </div>
               </div>
             </div>
-            <div class="meter-cell">
-              <span class="meter-label">Heart on leash</span>
-              <div class="meter-value">
-                <svg class="meter-heart" id="meter-heart" width="22" height="20" viewBox="0 0 11 10" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
-                  <rect x="1" y="0" width="3" height="1"></rect>
-                  <rect x="7" y="0" width="3" height="1"></rect>
-                  <rect x="0" y="1" width="5" height="1"></rect>
-                  <rect x="6" y="1" width="5" height="1"></rect>
-                  <rect x="0" y="2" width="11" height="3"></rect>
-                  <rect x="1" y="5" width="9" height="1"></rect>
-                  <rect x="2" y="6" width="7" height="1"></rect>
-                  <rect x="3" y="7" width="5" height="1"></rect>
-                  <rect x="4" y="8" width="3" height="1"></rect>
-                  <rect x="5" y="9" width="1" height="1"></rect>
-                </svg>
-                <span class="figure figure--ember" id="live-hr">94</span>
-                <span class="meter-unit">bpm</span>
+            <div class="scope-canvas-wrap">
+              <canvas class="ecg-canvas" id="ecg-canvas" width="460" height="112" role="img" aria-label="Live pixel heart on a leash firing ECG heartbeat spikes on an oscilloscope grid in sync with the track"></canvas>
+            </div>
+          </div>
+
+          <!-- Unified Controls right beside Timestamp + Waveform Scrubber -->
+          <div class="player-cluster">
+            <div class="player-row">
+              <div class="player-buttons">
+                <button type="button" class="btn" id="play-toggle" aria-pressed="false">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="play-icon">
+                    <polygon points="6,4 20,12 6,20"></polygon>
+                  </svg>
+                  <span id="play-label">Play mix</span>
+                </button>
+                <button type="button" class="btn btn--secondary" id="whip-boost">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+                    <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"></path>
+                  </svg>
+                  <span>Pull leash</span>
+                </button>
+              </div>
+              <div class="player-meta">
+                <span class="transport-time" id="time-display">00:00 / 55:04</span>
+                <button type="button" class="btn btn--secondary btn--compact" id="mute-toggle" aria-pressed="false">Mute</button>
+              </div>
+            </div>
+
+            <!-- Interactive 110-Bar Real Audio Waveform Scrubber -->
+            <div class="wave-wrap">
+              <canvas
+                class="wave-canvas"
+                id="wave-canvas"
+                width="680"
+                height="68"
+                tabindex="0"
+                role="slider"
+                aria-label="Seek Aggressive Booty 3 waveform timeline"
+                aria-valuemin="0"
+                aria-valuemax="3304"
+                aria-valuenow="0"
+                aria-valuetext="00:00 of 55:04"
+              ></canvas>
+              <div class="wave-meta">
+                <span id="wave-hover-info">Click or drag waveform to jump anywhere in the 320 kbps set</span>
+                <span id="wave-part-label">Aggressive Booty 3</span>
               </div>
             </div>
           </div>
 
-          <div class="hero-actions">
-            <button type="button" class="btn" id="play-toggle" aria-pressed="false">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="play-icon">
-                <polygon points="6,4 20,12 6,20"></polygon>
-              </svg>
-              <span id="play-label">Play the mix</span>
-            </button>
-            <button type="button" class="btn btn--secondary" id="whip-boost">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
-                <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"></path>
-              </svg>
-              <span>Pull the leash</span>
-            </button>
-          </div>
+          <audio id="mix-audio" preload="metadata" src="./audio/part0.mp3"></audio>
         </div>
 
-        <div class="cabinet">
+        <!-- Full-Frame 1:1 16-Bit Pixel Stage of Alex Herasimovich -->
+        <div class="portrait-stage">
           <div class="stage-frame crt" id="stage-frame">
             <img
               class="stage-img"
@@ -99,27 +138,14 @@
               alt="16-bit pixel-art portrait of Alex Herasimovich holding a leather belt over an ember background, controlling the pulse on every kick"
               fetchpriority="high"
             >
-            <div class="stage-hud" role="status" aria-live="polite">
-              <span>Leash</span>
-              <span class="stage-hud-state" id="whip-status">Loose</span>
+            <div class="stage-footer-bar">
+              <div class="stage-hud" role="status" aria-live="polite">
+                <span>Leash</span>
+                <span class="stage-hud-state" id="whip-status">Loose</span>
+              </div>
+              <button type="button" class="btn btn--secondary btn--compact stage-pause-btn" id="motion-toggle" aria-pressed="false">Pause whip</button>
             </div>
           </div>
-
-          <div class="leash-bar crt">
-            <canvas class="ecg-canvas" id="ecg-canvas" width="760" height="84" role="img" aria-label="Live pixel heart tethered by a leash pulsing and firing an ECG trace in sync with Alex's track kicks"></canvas>
-          </div>
-
-          <div class="transport">
-            <span class="transport-time" id="time-display">00:00 / 55:04</span>
-            <label class="visually-hidden" for="audio-scrub">Seek Aggressive Booty 3 timeline</label>
-            <input class="scrub" id="audio-scrub" type="range" min="0" max="3304" step="1" value="0">
-            <div class="transport-controls">
-              <button type="button" class="btn btn--secondary btn--compact" id="mute-toggle" aria-pressed="false">Mute</button>
-              <button type="button" class="btn btn--secondary btn--compact" id="motion-toggle" aria-pressed="false">Pause whip</button>
-            </div>
-          </div>
-
-          <audio id="mix-audio" preload="metadata" src="./audio/part0.mp3"></audio>
         </div>
       </div>
     </section>
@@ -147,10 +173,10 @@
         </div>
         <div class="score-item">
           <div class="score-num">
-            <span class="figure figure--acid">-7.1</span>
-            <span class="score-unit">dBFS</span>
+            <span class="figure figure--acid">320</span>
+            <span class="score-unit">kbps</span>
           </div>
-          <span class="score-label">Average RMS master loudness</span>
+          <span class="score-label">Original Logic Pro master audio</span>
         </div>
       </div>
     </section>
@@ -281,7 +307,7 @@
               <tr>
                 <th scope="row" class="duel-row-head">Master</th>
                 <td class="duel-val">Logic Pro X 10.7.8, 48&nbsp;kHz</td>
-                <td class="duel-val">7,104 kicks across 55:04 unbroken</td>
+                <td class="duel-val">320&nbsp;kbps MP3, -7.1&nbsp;dBFS RMS</td>
               </tr>
             </tbody>
           </table>
@@ -342,6 +368,21 @@
       </nav>
     </div>
   </footer>
+
+  <!-- Persistent bottom dock when scrolled below hero so Play/Pulse/Scrub stay within reach -->
+  <div class="mini-dock" id="mini-dock" hidden aria-label="Quick audio dock">
+    <div class="container mini-dock-inner">
+      <div class="mini-left">
+        <button type="button" class="btn btn--secondary btn--compact" id="dock-play">Play mix</button>
+        <span class="mini-time" id="dock-time">00:00 / 55:04</span>
+      </div>
+      <div class="mini-right">
+        <span class="mini-stat" id="dock-bpm">121 BPM</span>
+        <span class="mini-stat mini-stat--ember" id="dock-hr">94 bpm pulse</span>
+        <a class="mini-top-link" href="#top">Back to Alex</a>
+      </div>
+    </div>
+  </div>
 
   <script src="./data.js"></script>
   <script src="./app.js"></script>
